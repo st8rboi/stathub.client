@@ -3,7 +3,7 @@ import type { PublicPlayerCareerRow } from '@/api/types'
 import { Skeleton } from '@/components/Skeleton'
 import { teamPath } from '@/components/TeamLink'
 import { usePlayer } from '@/hooks'
-import { ageOf, formatDate, registrationLeftLabels } from '@/labels'
+import { ageOf } from '@/labels'
 
 type Totals = Pick<
   PublicPlayerCareerRow,
@@ -26,12 +26,6 @@ function sum(rows: PublicPlayerCareerRow[]): Totals {
 
 /** Ссылка на команду сразу на тот этап, где игрок за неё выступал. */
 const teamStagePath = (row: PublicPlayerCareerRow) => `${teamPath(row.teamId)}?stage=${row.stageId}`
-
-function statusText(row: PublicPlayerCareerRow): string {
-  if (row.status === 'Active') return `В заявке с ${formatDate(row.joinedOn)}`
-  const left = registrationLeftLabels[row.status] ?? 'Ушёл'
-  return row.leftOn ? `${left} ${formatDate(row.leftOn)}` : left
-}
 
 function CareerTable({ rows }: { rows: PublicPlayerCareerRow[] }) {
   const totals = sum(rows)
@@ -71,7 +65,6 @@ function CareerTable({ rows }: { rows: PublicPlayerCareerRow[] }) {
                       {' · '}
                       {[row.tournamentName, row.divisionName].filter(Boolean).join(' · ')}
                     </span>
-                    {/* <span className="roster-meta">{statusText(row)}</span> */}
                   </span>
                 </div>
               </td>
