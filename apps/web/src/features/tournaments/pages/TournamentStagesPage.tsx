@@ -7,6 +7,7 @@ import { Icon } from '@/shared/ui/Icon'
 import { Card, EmptyState } from '@/shared/ui/layout'
 import { Menu, MenuButton } from '@/shared/ui/Menu'
 import { Modal } from '@/shared/ui/Modal'
+import { SchedulePostDialog } from '@/features/media/SchedulePostDialog'
 import { StageForm } from '../components/StageForm'
 import {
   useAddDivision,
@@ -43,6 +44,7 @@ export default function TournamentStagesPage() {
   const [addingTo, setAddingTo] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [divisionDialog, setDivisionDialog] = useState<DivisionDialog | null>(null)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
   const editing = stages.find((stage) => stage.id === editingId)
 
   const multi = divisions.length > 1
@@ -252,6 +254,15 @@ export default function TournamentStagesPage() {
           <ErrorText error={deleteStage.error} />
         </>
       )}
+
+      {stages.length > 0 && (
+        <div className="toolbar">
+          <button type="button" className="secondary" onClick={() => setScheduleOpen(true)}>
+            Расписание для поста
+          </button>
+        </div>
+      )}
+      {scheduleOpen && <SchedulePostDialog tournamentId={tournamentId} onClose={() => setScheduleOpen(false)} />}
 
       <Modal open={addingTo !== null} onClose={() => setAddingTo(null)} title="Новый этап">
         <StageForm

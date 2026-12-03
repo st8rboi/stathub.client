@@ -71,7 +71,7 @@ function CareerTable({ rows }: { rows: PublicPlayerCareerRow[] }) {
                       {' · '}
                       {[row.tournamentName, row.divisionName].filter(Boolean).join(' · ')}
                     </span>
-                    <span className="roster-meta">{statusText(row)}</span>
+                    {/* <span className="roster-meta">{statusText(row)}</span> */}
                   </span>
                 </div>
               </td>
