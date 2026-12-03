@@ -6,6 +6,7 @@ import { LogoBadge } from '@/shared/ui/layout'
 import { Modal } from '@/shared/ui/Modal'
 import { getSchedulePost, type SchedulePostQuery, type ScheduleTeam } from './api'
 import scheduleArtwork from './schedule-artwork.png'
+import './schedule-fonts.css'
 
 interface Props {
   tournamentId: string
@@ -157,17 +158,28 @@ async function downloadSchedulePost(division: DivisionSchedule, query: ScheduleP
   const date = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' })
   const start = new Date(query.from)
   const dateRange = query.from === query.through ? date.format(start) : date.formatRange(start, new Date(query.through))
+  const names = [heading, dateRange, ...teams.map((team) => team.name)].join(' ').toLocaleUpperCase('ru-RU')
+  await Promise.all([
+    document.fonts.load('900 26px "Schedule Montserrat"', names),
+    document.fonts.load('17px "Schedule Unbounded"', '0123456789. |:'),
+  ]).catch(() => {
+    throw new Error('Не удалось загрузить шрифты расписания.')
+  })
+
   context.textBaseline = 'middle'
   context.fillStyle = '#fff'
-  context.font = 'bold 26px Arial, sans-serif'
-  context.fillText(heading, 157, 219, 385)
+  context.font = '900 26px "Schedule Montserrat", sans-serif'
+  context.fillText(heading.toLocaleUpperCase('ru-RU'), 157, 219, 385)
   context.textAlign = 'right'
-  context.fillText(dateRange, 924, 219, 350)
+  context.fillText(dateRange.toLocaleUpperCase('ru-RU'), 924, 219, 350)
   context.textAlign = 'left'
 
   const matchDate = new Intl.DateTimeFormat('ru-RU', {
-    day: 'numeric',
-    month: 'long',
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: query.timeZone,
+  })
+  const matchTime = new Intl.DateTimeFormat('ru-RU', {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: query.timeZone,
@@ -176,17 +188,24 @@ async function downloadSchedulePost(division: DivisionSchedule, query: ScheduleP
 
   division.matches.forEach((match, index) => {
     const center = firstMatchY + index * matchHeight
-    drawTeamLogo(context, match.home, logos.get(match.home.logoUrl ?? ''), 339, center - 37)
-    drawTeamLogo(context, match.away, logos.get(match.away.logoUrl ?? ''), 450, center - 37)
+    const compositionCenterX = artworkSize / 2
+    context.save()
+    context.translate(compositionCenterX, center)
+    context.scale(1.10, 1.10)
+    context.translate(-compositionCenterX, 0)
+    drawTeamLogo(context, match.home, logos.get(match.home.logoUrl ?? ''), 339, -37)
+    drawTeamLogo(context, match.away, logos.get(match.away.logoUrl ?? ''), 450, -37)
 
     context.fillStyle = '#fff'
-    context.fillRect(432, center - 35, 1, 70)
-    context.font = 'bold 24px Arial, sans-serif'
-    context.fillText(match.home.name, 548, center - 27, 365)
-    context.fillText(match.away.name, 548, center + 2, 365)
+    context.fillRect(432, -35, 1, 70)
+    context.font = '900 23px "Schedule Montserrat", sans-serif'
+    context.fillText(match.home.name.toLocaleUpperCase('ru-RU'), 548, -27, 350)
+    context.fillText(match.away.name.toLocaleUpperCase('ru-RU'), 548, 2, 350)
     context.fillStyle = '#eee6f4'
-    context.font = '19px Arial, sans-serif'
-    context.fillText(matchDate.format(new Date(match.startsAt)), 548, center + 32, 365)
+    context.font = '17px "Schedule Unbounded", sans-serif'
+    const startsAt = new Date(match.startsAt)
+    context.fillText(`${matchDate.format(startsAt)} | ${matchTime.format(startsAt)}`, 548, 32, 350)
+    context.restore()
   })
 
   const png = await new Promise<Blob>((resolve, reject) => {
