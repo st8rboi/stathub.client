@@ -3,9 +3,9 @@ import second from './broadcast-artwork-2.png'
 import third from './broadcast-artwork-3.png'
 
 const templates = [
-  { artwork: first, venue: '«ЗВЕЗДА-2»', ordinal: 'первый' },
-  { artwork: second, venue: '«ТЧ-17»', ordinal: 'второй' },
-  { artwork: third, venue: '«ТЧ-17»', ordinal: 'третий' },
+  { artwork: first, dateColor: '#e2a9f1', venueColor: '#e2a9f1', venue: '«ЗВЕЗДА-2»', ordinal: 'первый' },
+  { artwork: second, dateColor: '#4db5f6', venueColor: '#4db5f6', venue: '«ТЧ-17»', ordinal: 'второй' },
+  { artwork: third, dateColor: '#d99163', venueColor: '#d99263', venue: '«ТЧ-17»', ordinal: 'третий' },
 ]
 
 export type BroadcastTemplate = (typeof templates)[number]

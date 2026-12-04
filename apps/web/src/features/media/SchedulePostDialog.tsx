@@ -290,7 +290,7 @@ async function downloadBroadcastPreview(match: ScheduleMatch, timeZone: string, 
 
   const detailsCenterX = 1016
   context.textAlign = 'center'
-  context.fillStyle = '#e2a9f1'
+  context.fillStyle = template.dateColor
   context.font = '800 58px "Broadcast Golos Text", sans-serif'
   context.fillText(date, detailsCenterX, 277, 350)
   context.fillStyle = '#fffefa'
@@ -304,7 +304,7 @@ async function downloadBroadcastPreview(match: ScheduleMatch, timeZone: string, 
   const venueWidth = Math.min(context.measureText(venue).width, 275)
   const rowWidth = pinWidth + gap + venueWidth
   context.translate(detailsCenterX - rowWidth / 2, 457)
-  context.fillStyle = '#e2a9f1'
+  context.fillStyle = template.venueColor
   const venuePin = new Path2D('M13 -20A13 13 0 0 0 0 -7C0 2 13 19 13 19S26 2 26 -7A13 13 0 0 0 13 -20Z')
   venuePin.moveTo(18, -7)
   venuePin.arc(13, -7, 5, 0, Math.PI * 2)
