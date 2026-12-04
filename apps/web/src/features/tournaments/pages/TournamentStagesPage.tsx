@@ -44,7 +44,8 @@ export default function TournamentStagesPage() {
   const [addingTo, setAddingTo] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [divisionDialog, setDivisionDialog] = useState<DivisionDialog | null>(null)
-  const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [mediaDialog, setMediaDialog] = useState<'schedule' | 'broadcast' | null>(null)
+  const broadcastDivision = divisions.find(({ name }) => /^(?:первый дивизион|1(?:-й)? див(?:изион)?|дивизион (?:№\s*)?1)$/iu.test(name.trim()))
   const editing = stages.find((stage) => stage.id === editingId)
 
   const multi = divisions.length > 1
@@ -257,12 +258,24 @@ export default function TournamentStagesPage() {
 
       {stages.length > 0 && (
         <div className="toolbar">
-          <button type="button" className="secondary" onClick={() => setScheduleOpen(true)}>
+          <button type="button" className="secondary" onClick={() => setMediaDialog('schedule')}>
             Расписание для поста
           </button>
+          {broadcastDivision && (
+            <button type="button" className="secondary" onClick={() => setMediaDialog('broadcast')}>
+              Превью трансляций
+            </button>
+          )}
         </div>
       )}
-      {scheduleOpen && <SchedulePostDialog tournamentId={tournamentId} onClose={() => setScheduleOpen(false)} />}
+      {mediaDialog && (
+        <SchedulePostDialog
+          key={mediaDialog}
+          tournamentId={tournamentId}
+          broadcastDivisionId={mediaDialog === 'broadcast' ? broadcastDivision?.id : undefined}
+          onClose={() => setMediaDialog(null)}
+        />
+      )}
 
       <Modal open={addingTo !== null} onClose={() => setAddingTo(null)} title="Новый этап">
         <StageForm

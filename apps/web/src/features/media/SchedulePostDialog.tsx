@@ -6,18 +6,24 @@ import { LogoBadge } from '@/shared/ui/layout'
 import { Modal } from '@/shared/ui/Modal'
 import { getSchedulePost, type SchedulePostQuery, type ScheduleTeam } from './api'
 import scheduleArtwork from './schedule-artwork.png'
+import broadcastArtwork from './broadcast-artwork.png'
 import './schedule-fonts.css'
 
 interface Props {
   tournamentId: string
+  broadcastDivisionId?: string
   onClose: () => void
 }
 
 type DivisionSchedule = Awaited<ReturnType<typeof getSchedulePost>>['divisions'][number]
 
-export function SchedulePostDialog({ tournamentId, onClose }: Props) {
+type ScheduleMatch = DivisionSchedule['matches'][number]
+
+export function SchedulePostDialog({ tournamentId, broadcastDivisionId, onClose }: Props) {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const schedule = useMutation({ mutationFn: (query: SchedulePostQuery) => getSchedulePost(tournamentId, query) })
+
+  const divisions = schedule.data?.divisions.filter(({ divisionId }) => !broadcastDivisionId || divisionId === broadcastDivisionId)
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -31,7 +37,7 @@ export function SchedulePostDialog({ tournamentId, onClose }: Props) {
   }
 
   return (
-    <Modal open onClose={onClose} title="Расписание для поста">
+    <Modal open onClose={onClose} title={broadcastDivisionId ? 'Превью трансляций' : 'Расписание для поста'}>
       <form onSubmit={submit}>
         <label>
           Первый день
@@ -41,10 +47,12 @@ export function SchedulePostDialog({ tournamentId, onClose }: Props) {
           Последний день
           <input name="through" type="date" required />
         </label>
-        <label>
-          Номер тура
-          <input name="roundNumber" type="number" min="1" step="1" />
-        </label>
+        {!broadcastDivisionId && (
+          <label>
+            Номер тура
+            <input name="roundNumber" type="number" min="1" step="1" />
+          </label>
+        )}
         <p className="hint">Часовой пояс: {timeZone}</p>
         <ErrorText error={schedule.error} />
         <div className="actions">
@@ -54,11 +62,20 @@ export function SchedulePostDialog({ tournamentId, onClose }: Props) {
         </div>
       </form>
 
-      {schedule.data?.divisions.length === 0 && <p className="muted">За выбранные даты матчей нет.</p>}
-      {schedule.data && schedule.variables && (
+      {divisions?.length === 0 && (
+        <p className="muted">
+          {broadcastDivisionId ? 'За выбранные даты матчей Первого дивизиона нет.' : 'За выбранные даты матчей нет.'}
+        </p>
+      )}
+      {divisions && schedule.variables && (
         <div key={schedule.submittedAt}>
-          {schedule.data.divisions.map((division) => (
-            <DivisionPost key={division.divisionId} division={division} query={schedule.variables} />
+          {divisions.map((division) => (
+            <DivisionPost
+              key={division.divisionId}
+              division={division}
+              query={schedule.variables}
+              broadcast={Boolean(broadcastDivisionId)}
+            />
           ))}
         </div>
       )}
@@ -66,7 +83,11 @@ export function SchedulePostDialog({ tournamentId, onClose }: Props) {
   )
 }
 
-function DivisionPost({ division, query }: { division: DivisionSchedule; query: SchedulePostQuery }) {
+function DivisionPost({ division, query, broadcast }: {
+  division: DivisionSchedule
+  query: SchedulePostQuery
+  broadcast: boolean
+}) {
   const download = useMutation({ mutationFn: () => downloadSchedulePost(division, query) })
   const dateTime = new Intl.DateTimeFormat('ru-RU', {
     dateStyle: 'short',
@@ -78,9 +99,11 @@ function DivisionPost({ division, query }: { division: DivisionSchedule; query: 
     <section>
       <div className="toolbar">
         <h3>{division.name}</h3>
-        <button type="button" className="secondary" disabled={download.isPending} onClick={() => download.mutate()}>
-          {download.isPending ? 'Готовим PNG…' : 'Скачать PNG'}
-        </button>
+        {!broadcast && (
+          <button type="button" className="secondary" disabled={download.isPending} onClick={() => download.mutate()}>
+            {download.isPending ? 'Готовим PNG…' : 'Скачать PNG'}
+          </button>
+        )}
       </div>
       <ErrorText error={download.error} />
       {download.data && download.data.length > 0 && (
@@ -92,6 +115,7 @@ function DivisionPost({ division, query }: { division: DivisionSchedule; query: 
             <th scope="col">Дата и время</th>
             <th scope="col">Хозяева</th>
             <th scope="col">Гости</th>
+            {broadcast && <th scope="col">Превью трансляции</th>}
           </tr>
         </thead>
         <tbody>
@@ -100,11 +124,24 @@ function DivisionPost({ division, query }: { division: DivisionSchedule; query: 
               <td><time dateTime={match.startsAt}>{dateTime.format(new Date(match.startsAt))}</time></td>
               <td><Team team={match.home} /></td>
               <td><Team team={match.away} /></td>
+              {broadcast && <td><BroadcastDownload match={match} timeZone={query.timeZone} /></td>}
             </tr>
           ))}
         </tbody>
       </table>
     </section>
+  )
+}
+
+function BroadcastDownload({ match, timeZone }: { match: ScheduleMatch; timeZone: string }) {
+  const download = useMutation({ mutationFn: () => downloadBroadcastPreview(match, timeZone) })
+  return (
+    <>
+      <button type="button" className="secondary" disabled={download.isPending} onClick={() => download.mutate()}>
+        {download.isPending ? 'Готовим PNG…' : 'Скачать PNG'}
+      </button>
+      <ErrorText error={download.error} />
+    </>
   )
 }
 
@@ -208,23 +245,85 @@ async function downloadSchedulePost(division: DivisionSchedule, query: ScheduleP
     context.restore()
   })
 
+  await downloadPng(canvas, 'Расписание - ' + division.name + ' - ' + query.from)
+  return [...new Set(teams.filter((team) => team.logoUrl && !logos.get(team.logoUrl)).map((team) => team.name))]
+}
+
+async function downloadBroadcastPreview(match: ScheduleMatch, timeZone: string) {
+  const startsAt = new Date(match.startsAt)
+  const matchDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone })
+  const matchTime = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone })
+  const homeName = match.home.name.toLocaleUpperCase('ru-RU')
+  const awayName = match.away.name.toLocaleUpperCase('ru-RU')
+  const date = matchDate.format(startsAt).toLocaleUpperCase('ru-RU')
+  const time = matchTime.format(startsAt)
+  const venue = '«ЗВЕЗДА-2»'
+  const [artwork, homeLogo, awayLogo] = await Promise.all([
+    loadImage(broadcastArtwork).catch(() => {
+      throw new Error('Не удалось загрузить оформление превью трансляции.')
+    }),
+    match.home.logoUrl ? loadImage(match.home.logoUrl).catch(() => null) : null,
+    match.away.logoUrl ? loadImage(match.away.logoUrl).catch(() => null) : null,
+    Promise.all([
+      document.fonts.load('700 85px "Broadcast Roboto Condensed"', homeName + ' ' + awayName),
+      document.fonts.load('800 58px "Broadcast Golos Text"', [date, time, venue].join(' ')),
+    ]).catch(() => {
+      throw new Error('Не удалось загрузить шрифты превью трансляции.')
+    }),
+  ])
+
+  const canvas = document.createElement('canvas')
+  canvas.width = 1280
+  canvas.height = 720
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('Браузер не смог создать превью трансляции.')
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(artwork, 0, 0, canvas.width, canvas.height)
+  context.textBaseline = 'middle'
+  drawTeamLogo(context, match.home, homeLogo, 120, 132, 179)
+  drawTeamLogo(context, match.away, awayLogo, 120, 382, 179)
+
+  context.fillStyle = '#fffefa'
+  context.font = '700 85px "Broadcast Roboto Condensed", sans-serif'
+  context.fillText(homeName, 350, 225, 485)
+  context.fillText(awayName, 350, 475, 485)
+
+  context.textAlign = 'center'
+  context.fillStyle = '#e2a9f1'
+  context.font = '800 58px "Broadcast Golos Text", sans-serif'
+  context.fillText(date, 1016, 277, 350)
+  context.fillStyle = '#fffefa'
+  context.font = '800 104px "Broadcast Golos Text", sans-serif'
+  context.fillText(time, 980, 372, 320)
+
+  context.fillStyle = '#e2a9f1'
+  const venuePin = new Path2D('M862 436A13 13 0 0 0 849 449C849 458 862 475 862 475S875 458 875 449A13 13 0 0 0 862 436Z')
+  venuePin.moveTo(867, 449)
+  venuePin.arc(862, 449, 5, 0, Math.PI * 2)
+  context.fill(venuePin, 'evenodd')
+  context.textAlign = 'left'
+  context.font = '800 27px "Broadcast Golos Text", sans-serif'
+  context.fillText(venue, 895, 457, 275)
+
+  const fileDate = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone }).format(startsAt)
+  await downloadPng(canvas, ['Трансляция', match.home.name, match.away.name, fileDate, time.replace(':', '-')].join(' - '))
+}
+
+async function downloadPng(canvas: HTMLCanvasElement, fileName: string) {
   const png = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob)
-      else reject(new Error('Браузер не смог сохранить расписание как PNG.'))
+      else reject(new Error('Браузер не смог сохранить изображение в PNG.'))
     }, 'image/png')
   })
   const url = URL.createObjectURL(png)
   const link = document.createElement('a')
   link.href = url
-  const fileName = division.name.replace(/[<>:"/\\|?*]/g, '-').trim()
-  link.download = `Расписание - ${fileName} - ${query.from}.png`
+  link.download = fileName.replace(/[<>:"/\\|?*]/g, '-').trim() + '.png'
   document.body.append(link)
   link.click()
   link.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 30000)
-
-  return [...new Set(teams.filter((team) => team.logoUrl && !logos.get(team.logoUrl)).map((team) => team.name))]
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -243,8 +342,8 @@ function drawTeamLogo(
   logo: HTMLImageElement | null | undefined,
   x: number,
   y: number,
+  size = 74,
 ) {
-  const size = 74
   if (logo) {
     const scale = size / Math.max(logo.naturalWidth, logo.naturalHeight)
     const width = logo.naturalWidth * scale
@@ -259,7 +358,7 @@ function drawTeamLogo(
   context.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2)
   context.fill()
   context.fillStyle = '#fff'
-  context.font = 'bold 22px Arial, sans-serif'
+  context.font = 'bold ' + Math.round(size * 22 / 74) + 'px Arial, sans-serif'
   context.textAlign = 'center'
   context.fillText(initials(team.name), x + size / 2, y + size / 2, size - 12)
   context.restore()
