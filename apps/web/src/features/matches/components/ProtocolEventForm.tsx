@@ -11,6 +11,7 @@ const choiceLabels: Record<ProtocolChoice, string> = {
   YellowCard: 'Жёлтая карточка',
   RedCard: 'Красная карточка',
   Substitution: 'Замена',
+  GoalkeeperAssigned: 'Вратарь на матч',
 }
 
 export interface ProtocolEventValues {
@@ -62,10 +63,11 @@ export function ProtocolEventForm({
   const [values, setValues] = useState(initial)
   const [formError, setFormError] = useState<string | null>(null)
 
+  const isGoalkeeper = values.choice === 'GoalkeeperAssigned'
   const hasSecondPlayer = values.choice === 'Goal' || values.choice === 'BonusGoal' || values.choice === 'Substitution'
   const roster = values.teamId ? rosterOf(values.teamId) : []
   const choices = (Object.keys(choiceLabels) as ProtocolChoice[]).filter(
-    (choice) => choice !== 'BonusGoal' || bonusGoalEnabled,
+    (choice) => choice === 'GoalkeeperAssigned' || (periods > 0 && (choice !== 'BonusGoal' || bonusGoalEnabled)),
   )
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -79,7 +81,7 @@ export function ProtocolEventForm({
       setFormError(values.choice === 'Substitution' ? 'Игрок не может заменить сам себя.' : 'Ассистент не может быть автором гола.')
       return
     }
-    if (!Number.isInteger(values.minute) || values.minute < 1 || values.minute > 300) {
+    if (!isGoalkeeper && (!Number.isInteger(values.minute) || values.minute < 1 || values.minute > 300)) {
       setFormError('Минута — целое число от 1.')
       return
     }
@@ -88,10 +90,14 @@ export function ProtocolEventForm({
     onSubmit({ ...values, relatedPlayerId: hasSecondPlayer ? values.relatedPlayerId : '' })
   }
 
-  const playerSelect = (field: 'playerId' | 'relatedPlayerId', label: string, emptyLabel: string) => (
+  const playerSelect = (field: 'playerId' | 'relatedPlayerId', label: string, emptyLabel: string, required = false) => (
     <label>
       {label}
-      <select value={values[field]} onChange={(event) => setValues({ ...values, [field]: event.target.value })}>
+      <select
+        value={values[field]}
+        required={required}
+        onChange={(event) => setValues({ ...values, [field]: event.target.value })}
+      >
         <option value="">{emptyLabel}</option>
         {roster.map((player) => (
           <option key={player.id} value={player.id}>
@@ -139,49 +145,52 @@ export function ProtocolEventForm({
 
       {playerSelect(
         'playerId',
-        values.choice === 'Substitution' ? 'Уходит' : values.choice === 'PenaltyMissed' ? 'Бьющий' : 'Игрок',
-        'Не указан',
+        isGoalkeeper ? 'Вратарь' : values.choice === 'Substitution' ? 'Уходит' : values.choice === 'PenaltyMissed' ? 'Бьющий' : 'Игрок',
+        isGoalkeeper ? 'Выберите вратаря' : 'Не указан',
+        isGoalkeeper,
       )}
       {hasSecondPlayer &&
         playerSelect('relatedPlayerId', values.choice === 'Substitution' ? 'Выходит' : 'Ассистент', 'Нет')}
 
-      <div className="swap-row">
-        <label>
-          Тайм
-          <select value={values.period} onChange={(event) => setValues({ ...values, period: Number(event.target.value) })}>
-            {Array.from({ length: periods }, (_, index) => index + 1).map((period) => (
-              <option key={period} value={period}>
-                {period}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Минута тайма
-          <input
-            type="number"
-            min={1}
-            max={300}
-            required
-            value={Number.isNaN(values.minute) ? '' : values.minute}
-            onChange={(event) => setValues({ ...values, minute: event.target.valueAsNumber })}
-          />
-        </label>
-      </div>
+      {!isGoalkeeper && (
+        <div className="swap-row">
+          <label>
+            Тайм
+            <select value={values.period} onChange={(event) => setValues({ ...values, period: Number(event.target.value) })}>
+              {Array.from({ length: periods }, (_, index) => index + 1).map((period) => (
+                <option key={period} value={period}>
+                  {period}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Минута тайма
+            <input
+              type="number"
+              min={1}
+              max={300}
+              required
+              value={Number.isNaN(values.minute) ? '' : values.minute}
+              onChange={(event) => setValues({ ...values, minute: event.target.valueAsNumber })}
+            />
+          </label>
+        </div>
+      )}
 
       <label>
         Комментарий
         <input
           value={values.comment}
           maxLength={512}
-          placeholder="Например: гол не внесли на поле"
+          placeholder={isGoalkeeper ? undefined : 'Например: гол не внесли на поле'}
           onChange={(event) => setValues({ ...values, comment: event.target.value })}
         />
       </label>
 
       <p className="hint">
-        Минута отсчитывается от начала тайма без пауз — так же, как в протоколе судьи. Игрок не из состава будет
-        принят с пометкой «на разборе».
+        {!isGoalkeeper && 'Минута отсчитывается от начала тайма без пауз — так же, как в протоколе судьи. '}
+        Игрок не из состава будет принят с пометкой «на разборе».
       </p>
 
       {formError && <p className="error">{formError}</p>}

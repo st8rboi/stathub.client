@@ -191,7 +191,7 @@ export const eventTypeLabels: Record<ProtocolEventType, string> = {
 export const eventLabel = (event: ProtocolEvent) =>
   event.type === 'Goal' && event.goalKind ? goalKindLabels[event.goalKind] : eventTypeLabels[event.type]
 
-/** Что добавляет организатор: голы разных видов, карточки, замена, незабитый пенальти. */
+/** События, которые организатор может добавить в протокол. */
 export type ProtocolChoice =
   | 'Goal'
   | 'PenaltyGoal'
@@ -201,6 +201,7 @@ export type ProtocolChoice =
   | 'YellowCard'
   | 'RedCard'
   | 'Substitution'
+  | 'GoalkeeperAssigned'
 
 /** Тип события и вид гола на сервере для выбора в форме. */
 export const choiceToEvent: Record<ProtocolChoice, { type: ProtocolEventType; goalKind: GoalKind | null }> = {
@@ -212,4 +213,5 @@ export const choiceToEvent: Record<ProtocolChoice, { type: ProtocolEventType; go
   YellowCard: { type: 'YellowCard', goalKind: null },
   RedCard: { type: 'RedCard', goalKind: null },
   Substitution: { type: 'Substitution', goalKind: null },
+  GoalkeeperAssigned: { type: 'GoalkeeperAssigned', goalKind: null },
 }

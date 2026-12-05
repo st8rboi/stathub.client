@@ -86,8 +86,6 @@ export default function MatchProtocolPage() {
   const periods = startedPeriods(events)
   const isCancelled = match.status === 'Cancelled'
   const isFinished = match.status === 'Finished'
-  // Голы и карточки до стартового свистка сервер не принимает; в отменённый матч — ничего.
-  const canAdd = periods > 0 && !isCancelled
   const canVoid = !isCancelled
 
   const visible = events.filter(
@@ -117,7 +115,7 @@ export default function MatchProtocolPage() {
 
   const lastMark = [...marks.values()].at(-1)
   const initial: ProtocolEventValues = {
-    choice: 'Goal',
+    choice: periods > 0 ? 'Goal' : 'GoalkeeperAssigned',
     teamId: '',
     playerId: '',
     relatedPlayerId: '',
@@ -127,13 +125,13 @@ export default function MatchProtocolPage() {
   }
 
   const submitAdd = (values: ProtocolEventValues) => {
-    const at = timeForMinute(events, values.period, values.minute)
+    const { type, goalKind } = choiceToEvent[values.choice]
+    const at = type === 'GoalkeeperAssigned' ? new Date() : timeForMinute(events, values.period, values.minute)
     if (!at) {
       setRejection('Этот тайм ещё не начинался.')
       return
     }
 
-    const { type, goalKind } = choiceToEvent[values.choice]
     send(
       {
         type,
@@ -184,6 +182,7 @@ export default function MatchProtocolPage() {
     })
 
   const minuteOf = (event: ProtocolEvent) => {
+    if (event.type === 'GoalkeeperAssigned') return '—'
     const mark = marks.get(event.id)
     return mark ? `${mark.period > 1 ? `${mark.period}т ` : ''}${displayMinute(mark)}'` : formatTime(event.occurredAtUtc ?? event.clientTimestampUtc)
   }
@@ -208,7 +207,7 @@ export default function MatchProtocolPage() {
         }
         actions={
           <>
-            <button type="button" onClick={openAdd} disabled={!canAdd}>
+            <button type="button" onClick={openAdd} disabled={isCancelled}>
               <Icon name="plus" size={18} />
               Событие
             </button>
@@ -323,7 +322,7 @@ export default function MatchProtocolPage() {
             { id: match.awayTeamId, name: teamName(match.awayTeamId) },
           ]}
           rosterOf={rosterOf}
-          periods={Math.max(1, periods)}
+          periods={periods}
           bonusGoalEnabled={match.bonusGoalEnabled}
           initial={initial}
           pending={append.isPending}
