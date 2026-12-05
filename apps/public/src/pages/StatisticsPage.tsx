@@ -16,8 +16,8 @@ const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'goals', label: 'Бомбардиры' },
   { id: 'assists', label: 'Ассистенты' },
   { id: 'points', label: 'Гол+пас' },
-  { id: 'yellow', label: 'ЖК' },
   { id: 'keepers', label: 'Вратари' },
+  { id: 'yellow', label: 'ЖК' },
   { id: 'red', label: 'КК' },
 ]
 
