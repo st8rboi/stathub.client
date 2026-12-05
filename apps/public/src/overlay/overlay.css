@@ -48,6 +48,8 @@
   --accent-ink: #ffffff;
   --yellow: #f5c518;
   --red: #e01e2e;
+  --font: 'Overlay Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif;
+  --track: rgb(255 255 255 / 10%);
   --gloss: linear-gradient(180deg, rgb(255 255 255 / 7%), rgb(255 255 255 / 0%) 70%);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
@@ -72,7 +74,7 @@ body {
 }
 
 body {
-  font-family: 'Overlay Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif;
+  font-family: var(--font);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -180,7 +182,7 @@ body {
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--accent);
+  background: var(--score-flash, var(--accent));
   opacity: 0;
 }
 
@@ -304,7 +306,7 @@ body {
   display: flex;
   flex: 1;
   height: 0.3rem;
-  background: rgb(255 255 255 / 10%);
+  background: var(--track);
 }
 
 .st-bars i:first-child {
@@ -331,13 +333,6 @@ body {
 .bug-stats.is-in .st-row:nth-child(3) {
   animation-delay: 0.1s;
 }
-.bug-stats.is-in .st-row:nth-child(4) {
-  animation-delay: 0.15s;
-}
-.bug-stats.is-in .st-row:nth-child(5) {
-  animation-delay: 0.2s;
-}
-
 /* ---------- Превью до начала матча ---------- */
 
 .pre {
@@ -484,7 +479,7 @@ body {
   left: 5.5rem;
   bottom: 4.5rem;
   display: flex;
-  height: 9.5rem;
+  min-height: 7rem;
   max-width: calc(100% - 11rem);
   box-shadow: 0 0.4rem 1.6rem rgb(0 0 0 / 35%);
   opacity: 0;
@@ -528,24 +523,16 @@ body {
 
 .l3-photo {
   position: relative;
+  width: 7rem;
   flex: none;
-  width: 9.5rem;
-  height: 100%;
-  overflow: hidden;
-  background: linear-gradient(160deg, #26364f, #0f1a2c);
+  background: var(--panel-2);
 }
 
 .l3-photo img {
-  display: block;
+  position: absolute;
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-/* Нет фото — логотип команды по центру. */
-.l3-photo.is-logo img {
-  padding: 1.6rem;
-  object-fit: contain;
 }
 
 .l3-strip {
@@ -559,20 +546,22 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-width: 30rem;
-  padding: 0 2.25rem 0 1.6rem;
+  min-width: 0;
+  padding: 0.9rem 1.65rem;
   overflow: hidden;
   background: var(--panel) linear-gradient(180deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 0%) 60%);
   color: var(--ink);
 }
 
-.l3-tag {
-  align-self: flex-start;
+.l3-head {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.65rem;
   margin-bottom: 0.45rem;
-  padding: 0.12rem 0.7rem 0.12rem 0.55rem;
+}
+
+.l3-tag {
+  padding: 0.12rem 0.65rem;
   background: var(--tag);
   color: var(--tag-ink);
   font-size: 1.15rem;
@@ -581,68 +570,82 @@ body {
   text-transform: uppercase;
 }
 
-.l3-tag svg {
-  width: 1.05rem;
-  height: 1.05rem;
+.l3-event-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.65rem;
+  height: 1.65rem;
+  color: var(--tag);
+}
+
+.l3-event-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.l3--own-goal .l3-event-icon {
+  color: var(--red);
+}
+
+.l3-ball-mark {
+  position: absolute;
+  right: -0.25rem;
+  bottom: -0.08rem;
+  min-width: 0.68rem;
+  padding: 0 0.12rem;
+  border-radius: 0.18rem;
+  background: var(--tag);
+  color: var(--tag-ink);
+  font-size: 0.63rem;
+  font-weight: 700;
+  line-height: 0.83rem;
+  text-align: center;
+}
+
+.l3-ball-mark--bonus {
+  background: #75d49a;
+  color: #102620;
 }
 
 .l3-card {
-  width: 0.7rem;
-  height: 0.95rem;
-  border-radius: 0.1rem;
+  width: 0.78rem;
+  height: 1.1rem;
+  border-radius: 0.12rem;
   background: currentColor;
 }
 
-.l3-first {
-  color: var(--ink-dim);
-  font-size: 1.5rem;
-  line-height: 1;
+.l3-team-logo {
+  width: 1.65rem;
+  height: 1.65rem;
+  margin-left: auto;
+  flex: none;
+  object-fit: contain;
 }
 
-.l3-first:empty {
-  display: none;
-}
-
-.l3-last {
+.l3-name,
+.l3-assist {
   overflow: hidden;
-  font-size: 2.9rem;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.l3-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin-top: 0.45rem;
-  color: var(--ink-dim);
-  font-size: 1.15rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.l3-meta img {
-  width: 1.35rem;
-  height: 1.35rem;
-  object-fit: contain;
-}
-
-.l3-meta b {
-  color: var(--ink);
+.l3-name {
+  font-size: 2rem;
   font-weight: 700;
+  line-height: 1.15;
 }
 
-.l3-meta i {
-  width: 0.25rem;
-  height: 0.25rem;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.6;
+.l3-assist {
+  margin-top: 0.3rem;
+  color: var(--ink-dim);
+  font-size: 1.2rem;
+}
+
+.l3-assist:empty {
+  display: none;
 }
 
 /* Содержимое плашки проявляется вслед за ней. */
@@ -650,13 +653,13 @@ body {
   animation: strip-in 0.5s var(--ease-out) both;
 }
 
-.l3.is-in .l3-tag,
+.l3.is-in .l3-head,
 .l3.is-in .l3-name,
-.l3.is-in .l3-meta {
+.l3.is-in .l3-assist {
   animation: rise-in 0.5s var(--ease-out) both;
 }
 
-.l3.is-in .l3-tag {
+.l3.is-in .l3-head {
   animation-delay: 0.15s;
 }
 
@@ -664,7 +667,7 @@ body {
   animation-delay: 0.22s;
 }
 
-.l3.is-in .l3-meta {
+.l3.is-in .l3-assist {
   animation-delay: 0.3s;
 }
 
@@ -687,7 +690,7 @@ body {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 58rem;
+  width: min(58rem, 92vw);
   background: var(--panel) var(--gloss);
   box-shadow: 0 0.6rem 2.4rem rgb(0 0 0 / 45%);
   color: var(--ink);
@@ -712,6 +715,7 @@ body {
 .ht-head {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 1rem;
   padding: 0.7rem 2.4rem;
   border-bottom: 0.22rem solid var(--accent);
@@ -748,15 +752,12 @@ body {
   align-items: center;
   gap: 1rem;
   min-width: 0;
+  justify-content: center;
 }
 
 .ht-team span {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.ht-team--away {
-  justify-content: flex-end;
 }
 
 .ht-logo {
@@ -820,4 +821,109 @@ body {
 }
 .ht.is-in .st-row:nth-child(5) {
   animation-delay: 0.44s;
+}
+
+/* ---------- Темы трансляции (?theme=...) ---------- */
+
+:root[data-theme='emerald'] {
+  --font: 'Segoe UI', sans-serif;
+  --panel: #102620;
+  --panel-2: #193b31;
+  --ink: #f0fff7;
+  --ink-dim: #b0d1bf;
+  --score-bg: var(--accent);
+  --score-ink: var(--accent-ink);
+  --score-flash: #ffffff;
+  --accent: #e8edf2;
+  --accent-ink: #102620;
+  --gloss: none;
+}
+
+[data-theme='emerald'] .bug-row,
+[data-theme='emerald'] .l3,
+[data-theme='emerald'] .ht {
+  overflow: hidden;
+  border-radius: 0.85rem;
+}
+
+[data-theme='emerald'] .bug-accent {
+  visibility: hidden;
+}
+
+[data-theme='emerald'] .bug-stats {
+  margin-top: 0.35rem;
+  border-radius: 0.85rem;
+}
+
+[data-theme='emerald'] .st-bars i,
+[data-theme='emerald'] .st-bars u,
+[data-theme='emerald'] .l3-tag,
+[data-theme='emerald'] .ht-tag,
+[data-theme='emerald'] .ht-score {
+  border-radius: 0.3rem;
+}
+
+:root[data-theme='electric'] {
+  --font: 'Trebuchet MS', Arial, sans-serif;
+  --panel: #201337;
+  --panel-2: #332054;
+  --ink: #fff7ff;
+  --ink-dim: #dac2f5;
+  --score-bg: #f3ddff;
+  --score-ink: #29163e;
+  --accent: #fb73cd;
+  --accent-ink: #2a1230;
+  --gloss: linear-gradient(105deg, rgb(142 68 237 / 23%), transparent 75%);
+}
+
+[data-theme='electric'] .bug-clock {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+[data-theme='electric'] .bug-clock small,
+[data-theme='electric'] .bug-clock.is-stopped span {
+  color: inherit;
+}
+
+[data-theme='electric'] .bug-stats,
+[data-theme='electric'] .ht {
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0.6rem 2.4rem rgb(0 0 0 / 40%);
+}
+
+[data-theme='electric'] .l3-body {
+  background: var(--panel) var(--gloss);
+}
+
+:root[data-theme='ivory'] {
+  --font: Arial, sans-serif;
+  --panel: #fcf8ed;
+  --panel-2: #e8dfcb;
+  --ink: #191c24;
+  --ink-dim: #51515b;
+  --score-bg: #191c24;
+  --score-ink: #fff7e6;
+  --accent: #bd401d;
+  --accent-ink: #fffaf0;
+  --track: rgb(33 30 25 / 13%);
+  --gloss: none;
+}
+
+[data-theme='ivory'] .bug-team,
+[data-theme='ivory'] .ht-team,
+[data-theme='ivory'] .st-values span {
+  text-transform: none;
+}
+
+[data-theme='ivory'] .bug-accent {
+  height: 0.34rem;
+}
+
+[data-theme='ivory'] .l3-body {
+  background: var(--panel);
+}
+
+[data-theme] .bug-team {
+  width: 15rem;
+  font-size: 1.45rem;
 }
