@@ -7,6 +7,7 @@ export const isLifecycle = (type: ProtocolEventType) =>
   type === 'MatchStarted' ||
   type === 'MatchPaused' ||
   type === 'MatchResumed' ||
+  type === 'PeriodEnded' ||
   type === 'PeriodStarted' ||
   type === 'MatchFinished'
 
@@ -20,8 +21,8 @@ export interface ClockMark {
 
 /**
  * Игровое время каждого события — тот же расчёт, что у сервера (`MatchClock`): паузы внутри
- * периода не считаются, новый период обнуляет часы; если матч стоял на паузе, часы нового
- * периода стоят до продолжения. У событий жизненного цикла и до начала матча отметки нет.
+ * периода не считаются, после перерыва часы нового периода идут с нуля.
+ * У событий жизненного цикла и до начала матча отметки нет.
  */
 export function clockMarks(events: ProtocolEvent[]): Map<string, ClockMark> {
   const marks = new Map<string, ClockMark>()
@@ -29,6 +30,7 @@ export function clockMarks(events: ProtocolEvent[]): Map<string, ClockMark> {
   let periodStart = 0
   let pausedAt: number | null = null
   let pausedMs = 0
+  let halftime = false
 
   for (const event of events) {
     const at = eventTime(event)
@@ -39,9 +41,14 @@ export function clockMarks(events: ProtocolEvent[]): Map<string, ClockMark> {
         periodStart = at
         pausedAt = null
         pausedMs = 0
+        halftime = false
         break
       case 'MatchPaused':
         pausedAt ??= at
+        break
+      case 'PeriodEnded':
+        pausedAt ??= at
+        halftime = true
         break
       case 'MatchResumed':
         if (pausedAt !== null) pausedMs += Math.max(0, at - pausedAt)
@@ -51,7 +58,8 @@ export function clockMarks(events: ProtocolEvent[]): Map<string, ClockMark> {
         period += 1
         periodStart = at
         pausedMs = 0
-        pausedAt = pausedAt === null ? null : at
+        pausedAt = halftime || pausedAt === null ? null : at
+        halftime = false
         break
       case 'MatchFinished':
         break
@@ -80,6 +88,7 @@ interface PeriodRun {
 function periodRuns(events: ProtocolEvent[]): PeriodRun[] {
   const periods: PeriodRun[] = []
   let running = false
+  let halftime = false
 
   const current = () => periods[periods.length - 1]
   const stop = (at: number) => {
@@ -95,9 +104,14 @@ function periodRuns(events: ProtocolEvent[]): PeriodRun[] {
       case 'MatchStarted':
         periods.push({ runs: [{ from: at, to: null }], start: at })
         running = true
+        halftime = false
         break
       case 'MatchPaused':
         stop(at)
+        break
+      case 'PeriodEnded':
+        stop(at)
+        halftime = true
         break
       case 'MatchResumed':
         if (!running && current()) {
@@ -106,10 +120,11 @@ function periodRuns(events: ProtocolEvent[]): PeriodRun[] {
         }
         break
       case 'PeriodStarted': {
-        const wasRunning: boolean = running
+        const startsRunning: boolean = running || halftime
         stop(at)
-        periods.push({ runs: wasRunning ? [{ from: at, to: null }] : [], start: at })
-        running = wasRunning
+        periods.push({ runs: startsRunning ? [{ from: at, to: null }] : [], start: at })
+        running = startsRunning
+        halftime = false
         break
       }
       case 'MatchFinished':
@@ -164,6 +179,7 @@ export const eventTypeLabels: Record<ProtocolEventType, string> = {
   MatchStarted: 'Начало матча',
   MatchPaused: 'Пауза',
   MatchResumed: 'Продолжение',
+  PeriodEnded: 'Конец периода',
   PeriodStarted: 'Начало периода',
   MatchFinished: 'Финальный свисток',
   Shot: 'Удар мимо',

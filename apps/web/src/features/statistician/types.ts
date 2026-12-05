@@ -32,6 +32,7 @@ export type MatchEventType =
   | 'MatchStarted'
   | 'MatchPaused'
   | 'MatchResumed'
+  | 'PeriodEnded'
   | 'PeriodStarted'
   | 'MatchFinished'
 

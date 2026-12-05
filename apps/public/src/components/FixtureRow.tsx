@@ -6,9 +6,10 @@ import { formatDayMonth, formatMinute, formatTime, isLiveMatch, periodElapsedSec
 /** Откуда пришли на страницу матча — чтобы там была стрелка «назад» именно туда. */
 export type MatchLinkState = { from: string }
 
-/** Минута идущего матча (или «Пер.» на паузе) — красным между командами и счётом. */
+/** Минута идущего матча (или «Пер.» между таймами) — красным между командами и счётом. */
 function liveLabel(match: PublicMatch, nowMs: number): string {
-  if (match.status === 'Pause') return 'Пер.'
+  if (match.status === 'Halftime') return 'Пер.'
+  if (match.status === 'Pause') return 'Пауза'
   const elapsed = periodElapsedSeconds(match, nowMs)
   return elapsed === null ? 'LIVE' : formatMinute(match.currentPeriod, elapsed, match.periodDurationMinutes)
 }

@@ -10,6 +10,7 @@ export const eventTypeLabels: Record<MatchEventType, string> = {
   MatchStarted: 'Начало матча',
   MatchPaused: 'Пауза',
   MatchResumed: 'Игра продолжена',
+  PeriodEnded: 'Конец тайма',
   PeriodStarted: 'Начало тайма',
   MatchFinished: 'Финальный свисток',
   Shot: 'Удар',
@@ -37,6 +38,7 @@ export const isLifecycleEvent = (type: MatchEventType): boolean =>
   type === 'MatchStarted' ||
   type === 'MatchPaused' ||
   type === 'MatchResumed' ||
+  type === 'PeriodEnded' ||
   type === 'PeriodStarted' ||
   type === 'MatchFinished'
 
@@ -70,7 +72,8 @@ export function projectMatch(match: Match, pending: NewMatchEvent[], clockOffset
 
   return lifecycle.reduce<Match>((current, event) => {
     const at = new Date(new Date(event.clientTimestampUtc).getTime() + clockOffsetMs).toISOString()
-    const isRunning = current.status === 'InProgress' || current.status === 'Pause'
+    const isPlayingPeriod = current.status === 'InProgress' || current.status === 'Pause'
+    const isHalftime = current.status === 'Halftime'
 
     switch (event.type) {
       case 'MatchStarted':
@@ -96,10 +99,16 @@ export function projectMatch(match: Match, pending: NewMatchEvent[], clockOffset
         }
       }
 
+      case 'PeriodEnded':
+        return isPlayingPeriod && current.currentPeriod < current.periodsCount
+          ? { ...current, status: 'Halftime', pausedAtUtc: current.pausedAtUtc ?? at }
+          : current
+
       case 'PeriodStarted':
-        return isRunning && current.currentPeriod < current.periodsCount
+        return (isPlayingPeriod || isHalftime) && current.currentPeriod < current.periodsCount
           ? {
               ...current,
+              status: isHalftime ? 'InProgress' : current.status,
               currentPeriod: current.currentPeriod + 1,
               periodStartedAtUtc: at,
               periodPausedMilliseconds: 0,
@@ -109,7 +118,7 @@ export function projectMatch(match: Match, pending: NewMatchEvent[], clockOffset
 
       // Как на сервере: свисток и из игры, и из паузы, но не раньше стартового.
       case 'MatchFinished':
-        return isRunning && (!current.startedAtUtc || Date.parse(at) >= Date.parse(current.startedAtUtc))
+        return (isPlayingPeriod || isHalftime) && (!current.startedAtUtc || Date.parse(at) >= Date.parse(current.startedAtUtc))
           ? { ...current, status: 'Finished', finishedAtUtc: at }
           : current
 

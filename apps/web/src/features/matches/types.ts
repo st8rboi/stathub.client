@@ -1,4 +1,4 @@
-export type MatchStatus = 'Scheduled' | 'InProgress' | 'Pause' | 'Finished' | 'Cancelled'
+export type MatchStatus = 'Scheduled' | 'InProgress' | 'Pause' | 'Halftime' | 'Finished' | 'Cancelled'
 
 export interface Match {
   id: string
@@ -38,6 +38,7 @@ export type ProtocolEventType =
   | 'MatchStarted'
   | 'MatchPaused'
   | 'MatchResumed'
+  | 'PeriodEnded'
   | 'PeriodStarted'
   | 'MatchFinished'
   | 'Shot'

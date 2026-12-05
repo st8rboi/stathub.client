@@ -32,12 +32,6 @@ const RETRY_MS = 5_000
 /** Плашка статистики выезжает на каждой 5-й минуте часов матча и висит 15 секунд. */
 const STATS_EVERY_SECONDS = 5 * 60
 const STATS_VISIBLE_MS = 15_000
-/**
- * Остановку после отыгранного тайма считаем перерывом не сразу: судья мог остановить игру
- * в добавленное время, и окно на полэкрана в этот момент было бы лишним.
- */
-const HALFTIME_DELAY_MS = 30_000
-
 const STAT_ROWS: { key: keyof PublicTeamStats; short?: string; full: string }[] = [
   { key: 'expectedGoals', short: 'xG', full: 'Ожидаемые голы (xG)' },
   { key: 'shots', short: 'Удары', full: 'Удары' },
@@ -311,7 +305,7 @@ function renderClock() {
 
     period = periodLabel(match)
     time = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
-    stopped = match.status === 'Pause'
+    stopped = match.status === 'Pause' || match.status === 'Halftime'
   }
 
   setText(el.period, period)
@@ -367,25 +361,6 @@ function renderStats(next: PublicMatchStatistics | null | undefined) {
 }
 
 /**
- * Перерыв между периодами. В домене это обычная пауза, поэтому отличаем её по часам:
- * новый период уже объявлен, но игра не возобновлена, — или период отыгран целиком,
- * впереди есть следующий и пауза длится дольше HALFTIME_DELAY_MS.
- * Возвращает номер завершённого периода или null.
- */
-function breakAfterPeriod(current: PublicMatch): number | null {
-  if (current.status !== 'Pause') return null
-
-  const elapsed = periodElapsedSeconds(current) ?? 0
-  if (current.currentPeriod > 1 && elapsed === 0) return current.currentPeriod - 1
-
-  const duration = (current.periodDurationMinutes ?? 0) * 60
-  if (duration === 0 || elapsed < duration || current.currentPeriod >= current.periodsCount) return null
-
-  const pausedMs = current.pausedAtUtc ? Date.now() - new Date(current.pausedAtUtc).getTime() : 0
-  return pausedMs >= HALFTIME_DELAY_MS ? current.currentPeriod : null
-}
-
-/**
  * В перерыве после первого тайма итог матча и есть статистика тайма.
  * Сервер отдаёт только итог, поэтому после следующих таймов честно пишем «матча».
  */
@@ -397,7 +372,7 @@ function halftimeTitle(period: number): string {
 function renderStatsSchedule() {
   if (!match) return
 
-  const period = statistics ? breakAfterPeriod(match) : null
+  const period = statistics && match.status === 'Halftime' ? match.currentPeriod : null
   if (period !== null) {
     hideStats()
     setText(el.htTitle, halftimeTitle(period))

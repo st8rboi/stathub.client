@@ -2,6 +2,7 @@ import { Redirect, useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
+import type { RefereeMatch } from '../src/api/types'
 import { useAuth } from '../src/auth/AuthProvider'
 import { formatDateTime } from '../src/match/format'
 import { statusLabels } from '../src/match/status'
@@ -13,12 +14,28 @@ import { MatchRow } from '../src/match/MatchRow'
 import { colors, fontSize, radius, spacing } from '../src/theme'
 import { Button } from '../src/ui/Button'
 import { Card, MutedText, SectionTitle } from '../src/ui/Card'
+import { Field } from '../src/ui/Field'
 import { Screen } from '../src/ui/Screen'
+
+function assignmentPriority(match: RefereeMatch, today: number): number {
+  switch (match.status) {
+    case 'InProgress':
+    case 'Pause':
+    case 'Halftime':
+      return 0
+    case 'Scheduled':
+      return Date.parse(match.scheduledTimeUtc) >= today ? 1 : 2
+    default:
+      return 3
+  }
+}
 
 export default function HomeScreen() {
   const router = useRouter()
   const { status, user, logout } = useAuth()
   const [recent, setRecent] = useState<RecentMatch[]>([])
+  const [matchSearch, setMatchSearch] = useState('')
+  const [showArchive, setShowArchive] = useState(false)
 
   const myMatches = useMyMatches()
   const sync = useSyncOverview()
@@ -47,6 +64,25 @@ export default function HomeScreen() {
   )
 
   if (status === 'anonymous') return <Redirect href="/login" />
+
+  const assignments = myMatches.data ?? []
+  const today = new Date().setHours(0, 0, 0, 0)
+  const search = matchSearch.trim().toLocaleLowerCase('ru-RU').replaceAll('ё', 'е')
+  const visibleAssignments = assignments
+    .filter((match) => {
+      const archived = assignmentPriority(match, today) === 3
+      const names = [match.homeTeamName, match.awayTeamName, match.tournamentName, match.leagueName]
+        .join(' ')
+        .toLocaleLowerCase('ru-RU')
+        .replaceAll('ё', 'е')
+      return archived === showArchive && names.includes(search)
+    })
+    .sort((left, right) => {
+      const leftPriority = assignmentPriority(left, today)
+      const rightPriority = assignmentPriority(right, today)
+      const dateOrder = Date.parse(left.scheduledTimeUtc) - Date.parse(right.scheduledTimeUtc)
+      return leftPriority - rightPriority || (leftPriority === 1 ? dateOrder : -dateOrder)
+    })
 
   return (
     <Screen>
@@ -90,7 +126,34 @@ export default function HomeScreen() {
           </MutedText>
         ) : null}
 
-        {myMatches.data?.map((match) => (
+        {assignments.length > 0 ? (
+          <>
+            <View style={styles.matchFilters}>
+              <Button
+                title="К проведению"
+                variant={showArchive ? 'secondary' : 'primary'}
+                compact
+                style={styles.matchFilter}
+                onPress={() => setShowArchive(false)}
+              />
+              <Button
+                title="Архив"
+                variant={showArchive ? 'primary' : 'secondary'}
+                compact
+                style={styles.matchFilter}
+                onPress={() => setShowArchive(true)}
+              />
+            </View>
+            <Field label="Поиск матчей" placeholder="Команда или турнир" value={matchSearch} onChangeText={setMatchSearch} />
+            {visibleAssignments.length === 0 ? (
+              <MutedText>
+                {search ? 'По вашему запросу матчей нет.' : showArchive ? 'Архив пока пуст.' : 'Матчей к проведению нет.'}
+              </MutedText>
+            ) : null}
+          </>
+        ) : null}
+
+        {visibleAssignments.map((match) => (
           <Pressable
             key={match.id}
             style={styles.matchRow}
@@ -104,7 +167,7 @@ export default function HomeScreen() {
             <View style={styles.matchMeta}>
               <Text style={styles.matchStatus}>
                 {statusLabels[match.status] ?? match.status}
-                {match.status === 'InProgress' || match.status === 'Finished'
+                {match.status !== 'Scheduled' && match.status !== 'Cancelled'
                   ? ` · ${match.homeScore}:${match.awayScore}`
                   : ''}
               </Text>
@@ -163,6 +226,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  matchFilters: {
+    flexDirection: 'row',
+    gap: spacing(2),
+  },
+  matchFilter: {
+    flex: 1,
   },
   matchRow: {
     flexDirection: 'row',

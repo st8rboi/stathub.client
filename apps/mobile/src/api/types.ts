@@ -2,7 +2,7 @@
  * Контракты модуля Matches (`stathub.server/src/Modules/Stathub.Modules.Matches`).
  * Enum'ы на сервере сериализуются строками (`JsonStringEnumConverter`).
  */
-export type MatchStatus = 'Scheduled' | 'InProgress' | 'Pause' | 'Finished' | 'Cancelled'
+export type MatchStatus = 'Scheduled' | 'InProgress' | 'Pause' | 'Halftime' | 'Finished' | 'Cancelled'
 
 /** Матч из «Мои матчи» судьи: только то, что нужно списку. */
 export type RefereeMatch = {
@@ -67,6 +67,7 @@ export type MatchEventType =
   | 'MatchStarted'
   | 'MatchPaused'
   | 'MatchResumed'
+  | 'PeriodEnded'
   | 'PeriodStarted'
   | 'MatchFinished'
   // Командная статистика: отмечает статистик в админке, судье в протоколе не показывается.

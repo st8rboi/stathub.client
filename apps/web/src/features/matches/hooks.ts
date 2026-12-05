@@ -81,7 +81,7 @@ export const useMatchState = (matchId: string) =>
     enabled: Boolean(matchId),
     refetchInterval: (query) => {
       const status = query.state.data?.match.status
-      if (status === 'InProgress' || status === 'Pause') return 5_000
+      if (status === 'InProgress' || status === 'Pause' || status === 'Halftime') return 5_000
       return status === 'Scheduled' ? 30_000 : false
     },
   })

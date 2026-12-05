@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { publicApi } from './api/publicApi'
 import type { PublicMatch, StandingsRow } from './api/types'
+import { isLiveMatch } from './labels'
 
 export const publicKeys = {
   leagues: (club: string, city: string) => ['public', 'leagues', club, city] as const,
@@ -80,7 +81,7 @@ export const useMatch = (matchId: string) =>
     enabled: !!matchId,
     refetchInterval: (queryState) => {
       const match = queryState.state.data?.match
-      return match && (match.status === 'InProgress' || match.status === 'Pause') ? 15_000 : false
+      return match && isLiveMatch(match.status) ? 15_000 : false
     },
   })
 
@@ -96,8 +97,7 @@ export const useTournamentStatistics = (tournamentId: string, divisionId: string
     placeholderData: (previous) => (previous?.tournament.id === tournamentId ? previous : undefined),
   })
 
-export const isLive = (match: PublicMatch) =>
-  match.status === 'InProgress' || match.status === 'Pause'
+export const isLive = (match: PublicMatch) => isLiveMatch(match.status)
 
 /** Текущее время, которое тикает только пока `enabled` — для часов идущих матчей. */
 export function useNow(enabled: boolean, intervalMs = 1000): number {
