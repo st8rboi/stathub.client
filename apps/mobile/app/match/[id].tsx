@@ -47,6 +47,7 @@ type Sheet =
   // teamId — команда игрока события: у автогола это соперник команды, которой засчитан гол.
   | { kind: 'goal-player'; teamId: string; choice: GoalChoice }
   | { kind: 'goal-assist'; teamId: string; scorerId: string; choice: GoalChoice }
+  | { kind: 'keeper'; teamId: string }
   | { kind: 'card-team' }
   | { kind: 'card-player'; teamId: string }
   | { kind: 'card-type'; teamId: string; playerId?: string }
@@ -187,6 +188,22 @@ export default function MatchScreen() {
 
   const sheetContent = (() => {
     switch (sheet?.kind) {
+      case 'keeper': {
+        const { teamId } = sheet
+        const roster = rosterFor(teamId)
+        return {
+          title: 'Вратарь на матч',
+          message: roster.length ? teamLabel(teamId) : 'Состав команды пока недоступен.',
+          options: roster.map((player) => ({
+            label: playerLabel(player),
+            player: { name: player.fullName, photoUrl: player.photoUrl },
+            onPress: () => {
+              setSheet(null)
+              void events.enqueue({ type: 'GoalkeeperAssigned', teamId, playerId: player.playerId })
+            },
+          })),
+        }
+      }
       case 'goal-kind':
         return {
           title: 'Гол',
@@ -488,6 +505,16 @@ export default function MatchScreen() {
               {teamLabel(match.awayTeamId)}
             </Text>
           </View>
+
+          {!eventsLocked && [match.homeTeamId, match.awayTeamId].map((teamId) => {
+            const keeper = protocol.find((item) => item.type === 'GoalkeeperAssigned' && item.teamId === teamId && !item.isVoided)
+            return (
+              <Button key={teamId} compact variant="secondary"
+                title={`Вратарь · ${teamLabel(teamId)} · ${keeper?.playerId ? playerName(keeper.playerId) : 'Выбрать'}`}
+                onPress={() => setSheet({ kind: 'keeper', teamId })}
+              />
+            )
+          })}
 
           <View style={styles.clockBox}>
             <Text style={styles.clock}>

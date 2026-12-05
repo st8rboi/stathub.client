@@ -337,7 +337,7 @@ body {
 
 .pre {
   position: absolute;
-  left: calc(50% + 11rem); /* смещение вправо на 64px */
+  left: 50%;
   bottom: 5rem;
   display: flex;
   flex-direction: column;
@@ -827,8 +827,8 @@ body {
 
 :root[data-theme='emerald'] {
   --font: 'Segoe UI', sans-serif;
-  --panel: #102620;
-  --panel-2: #193b31;
+  --panel: #080f1d;
+  --panel-2: #101c30;
   --ink: #f0fff7;
   --ink-dim: #b0d1bf;
   --score-bg: var(--accent);
