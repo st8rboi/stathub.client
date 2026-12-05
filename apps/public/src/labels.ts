@@ -30,6 +30,7 @@ export const eventTypeLabels: Record<string, string> = {
   MatchStarted: 'Начало матча',
   PeriodStarted: 'Начало тайма',
   MatchFinished: 'Финальный свисток',
+  GoalkeeperAssigned: 'Вратарь на матч',
   PenaltyMissed: 'Незабитый пенальти',
 }
 

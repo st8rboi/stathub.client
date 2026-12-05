@@ -32,6 +32,7 @@ export type ProtocolEventType =
   | 'YellowCard'
   | 'RedCard'
   | 'Substitution'
+  | 'GoalkeeperAssigned'
   | 'PenaltyMissed'
   | 'EventVoided'
   | 'MatchStarted'

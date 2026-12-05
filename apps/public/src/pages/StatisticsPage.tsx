@@ -10,13 +10,14 @@ import { useLeague, useLeagues, useTournamentStatistics } from '@/hooks'
 /** На витрине — только верх каждого раздела, полный список скачивается файлом. */
 const TOP_SIZE = 10
 
-type SectionId = 'goals' | 'assists' | 'points' | 'yellow' | 'red'
+type SectionId = 'goals' | 'assists' | 'points' | 'yellow' | 'red' | 'keepers'
 
 const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'goals', label: 'Бомбардиры' },
   { id: 'assists', label: 'Ассистенты' },
   { id: 'points', label: 'Гол+пас' },
   { id: 'yellow', label: 'ЖК' },
+  { id: 'keepers', label: 'Вратари' },
   { id: 'red', label: 'КК' },
 ]
 
@@ -25,6 +26,8 @@ type MetricColumn = { label: string; value: (row: PlayerStatisticsRow) => number
 
 function columnsFor(section: SectionId): MetricColumn[] {
   switch (section) {
+    case 'keepers':
+      return [{ label: 'Предотвращённые голы (pG)', value: (row) => row.preventedGoals ?? 0 }]
     case 'goals':
       return [
         { label: 'М', value: (row) => row.matches },
@@ -57,6 +60,8 @@ function columnsFor(section: SectionId): MetricColumn[] {
 /** Основная метрика раздела — по ней фильтруем нули и сортируем таблицу. */
 function mainMetric(section: SectionId, row: PlayerStatisticsRow): number {
   switch (section) {
+    case 'keepers':
+      return row.preventedGoals ?? 0
     case 'goals':
       return row.goals
     case 'assists':
@@ -68,6 +73,10 @@ function mainMetric(section: SectionId, row: PlayerStatisticsRow): number {
     case 'red':
       return row.redCards
   }
+}
+
+function qualifies(section: SectionId, row: PlayerStatisticsRow): boolean {
+  return section === 'keepers' ? row.preventedGoals != null : mainMetric(section, row) > 0
 }
 
 /**
@@ -98,7 +107,7 @@ export default function StatisticsPage() {
 
   const sectionRows = useMemo(() => {
     return rows
-      .filter((row) => mainMetric(section, row) > 0)
+      .filter((row) => qualifies(section, row))
       .sort((left, right) => {
         const byMetric = mainMetric(section, right) - mainMetric(section, left)
         return byMetric !== 0 ? byMetric : left.playerName.localeCompare(right.playerName, 'ru')
@@ -204,7 +213,7 @@ export default function StatisticsPage() {
               >
                 {item.label}
                 <span className="date-count">
-                  {rows.filter((row) => mainMetric(item.id, row) > 0).length}
+                  {rows.filter((row) => qualifies(item.id, row)).length}
                 </span>
               </button>
             ))}

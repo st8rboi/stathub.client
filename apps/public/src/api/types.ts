@@ -200,6 +200,7 @@ export type PublicStagePage = {
 }
 
 export type PlayerStatisticsRow = {
+  preventedGoals: number | null
   playerId: string
   playerName: string
   photoUrl: string | null

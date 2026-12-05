@@ -16,6 +16,7 @@ export const eventTypeLabels: Record<MatchEventType, string> = {
   ShotOnTarget: 'Удар в створ',
   Foul: 'Фол',
   Corner: 'Угловой',
+  GoalkeeperAssigned: 'Вратарь на матч',
   PenaltyMissed: 'Незабитый пенальти',
 }
 

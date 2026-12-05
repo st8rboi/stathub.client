@@ -158,6 +158,7 @@ export const eventTypeLabels: Record<ProtocolEventType, string> = {
   YellowCard: 'Жёлтая карточка',
   RedCard: 'Красная карточка',
   Substitution: 'Замена',
+  GoalkeeperAssigned: 'Вратарь на матч',
   PenaltyMissed: 'Пенальти не забит',
   EventVoided: 'Отмена события',
   MatchStarted: 'Начало матча',
