@@ -508,7 +508,7 @@ async function showNext() {
   setText(el.tag, card.tag)
   setLogo(el.cardTeamLogo, card.teamLogoUrl)
   setText(el.playerName, card.playerName)
-  setText(el.assist, card.assistName ? `Ассистент: ${card.assistName}` : '')
+  setText(el.assist, card.assistName ? `Ассист: ${card.assistName}` : '')
 
   el.card.className = `l3 l3--${card.kind}`
   void el.card.offsetWidth
