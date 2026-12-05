@@ -12,7 +12,7 @@ import './overlay.css'
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 import { publicApi } from '@/api/publicApi'
 import type { PublicEvent, PublicMatch, PublicMatchPage, PublicMatchStatistics, PublicTeamStats } from '@/api/types'
-import { competitionLabel, formatMinute, formatTime, isLiveMatch, periodElapsedSeconds } from '@/labels'
+import { competitionLabel, formatTime, isLiveMatch, periodElapsedSeconds } from '@/labels'
 
 export type MatchSource = {
   load(): Promise<PublicMatchPage>
@@ -38,16 +38,16 @@ const STATS_VISIBLE_MS = 15_000
  */
 const HALFTIME_DELAY_MS = 30_000
 
-const STAT_ROWS: { key: keyof PublicTeamStats; short: string; full: string }[] = [
+const STAT_ROWS: { key: keyof PublicTeamStats; short?: string; full: string }[] = [
   { key: 'expectedGoals', short: 'xG', full: 'Ожидаемые голы (xG)' },
   { key: 'shots', short: 'Удары', full: 'Удары' },
-  { key: 'shotsOnTarget', short: 'В створ', full: 'Удары в створ' },
-  { key: 'corners', short: 'Угловые', full: 'Угловые' },
-  { key: 'fouls', short: 'Фолы', full: 'Фолы' },
+  { key: 'shotsOnTarget', short: 'Удары в створ', full: 'Удары в створ' },
+  { key: 'corners', full: 'Угловые' },
+  { key: 'fouls', full: 'Фолы' },
 ]
 
 const statRowsHtml = (label: 'short' | 'full') =>
-  STAT_ROWS.map(
+  STAT_ROWS.filter((row) => row[label]).map(
     (row) => `
       <div class="st-row" data-stat="${row.key}">
         <div class="st-values"><b></b><span>${row[label]}</span><b></b></div>
@@ -55,14 +55,17 @@ const statRowsHtml = (label: 'short' | 'full') =>
       </div>`,
   ).join('')
 
-const SILHOUETTE =
-  'data:image/svg+xml,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1b2a44"/><circle cx="50" cy="40" r="17" fill="#3a4d6d"/><path d="M14 100c2-22 17-32 36-32s34 10 36 32z" fill="#3a4d6d"/></svg>',
-  )
-
-const BALL_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m12 7 4.5 3.3-1.7 5.2H9.2L7.5 10.3z" fill="currentColor"/></svg>'
+// Геометрия мяча совпадает с MatchEventIcon в публичном протоколе.
+const BALL_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true">
+  <clipPath id="overlay-event-ball"><circle cx="12" cy="12" r="10"/></clipPath>
+  <circle cx="12" cy="12" r="10" fill="var(--panel)"/>
+  <g clip-path="url(#overlay-event-ball)" fill="currentColor">
+    <path d="M12 8.3 15.52 10.86 14.17 14.99H9.83L8.48 10.86Z"/>
+    <path d="M20.11 .84 21.42 4.86 18 7.35 14.57 4.86 15.88 .84ZM25.12 16.26 21.7 18.75 18.28 16.26 19.58 12.24H23.82ZM12 25.8 8.58 23.31 9.88 19.29H14.12L15.42 23.31ZM-1.12 16.26 .18 12.24H4.42L5.72 16.26 2.3 18.75ZM3.89 .84H8.12L9.43 4.86 6 7.35 2.58 4.86Z"/>
+    <path d="M12 8.3V4.4M15.52 10.86 19.23 9.65M14.17 14.99 16.47 18.15M9.83 14.99 7.53 18.15M8.48 10.86 4.77 9.65" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  </g>
+  <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
+</svg>`
 
 type CardKind = 'goal' | 'own-goal' | 'yellow' | 'red'
 
@@ -74,16 +77,16 @@ const CARD_KINDS: Record<string, CardKind> = {
 }
 
 const CARD_TAGS: Record<CardKind, string> = {
-  goal: `${BALL_ICON}Гол`,
-  'own-goal': `${BALL_ICON}Автогол`,
-  yellow: '<span class="l3-card"></span>Жёлтая карточка',
-  red: '<span class="l3-card"></span>Красная карточка',
+  goal: 'Гол',
+  'own-goal': 'Автогол',
+  yellow: 'Жёлтая карточка',
+  red: 'Красная карточка',
 }
 
 /** Подпись гола по его виду; обычный гол и старые события без вида — просто «Гол». */
 const GOAL_KIND_TAGS: Record<string, string> = {
-  Penalty: `${BALL_ICON}Гол с пенальти`,
-  Bonus: `${BALL_ICON}Бонусный мяч ×2`,
+  Penalty: 'Гол с пенальти',
+  Bonus: 'Бонусный мяч',
 }
 
 function cardTag(kind: CardKind, event: PublicEvent): string {
@@ -91,19 +94,26 @@ function cardTag(kind: CardKind, event: PublicEvent): string {
   return CARD_TAGS[kind]
 }
 
+function cardIcon(kind: CardKind, goalKind: PublicEvent['goalKind']): string {
+  if (kind === 'yellow' || kind === 'red') return '<span class="l3-card" aria-hidden="true"></span>'
+  if (kind === 'goal' && goalKind === 'Penalty') {
+    return `${BALL_ICON}<span class="l3-ball-mark" aria-hidden="true">П</span>`
+  }
+  if (kind === 'goal' && goalKind === 'Bonus') {
+    return `${BALL_ICON}<span class="l3-ball-mark l3-ball-mark--bonus" aria-hidden="true">×2</span>`
+  }
+  return BALL_ICON
+}
+
 type Card = {
   id: string
   kind: CardKind
-  /** HTML подписи плашки: иконка и вид события (у гола — с учётом вида гола). */
   tag: string
-  firstName: string
-  lastName: string
-  teamName: string
+  icon: string
   teamLogoUrl: string | null
+  playerName: string
+  assistName: string | null
   photoUrl: string | null
-  minute: string | null
-  /** Счёт после гола. */
-  score: string | null
 }
 
 // ---------- DOM ----------
@@ -130,15 +140,16 @@ root.innerHTML = `
     <div class="pre-info" data-ref="preInfo"></div>
   </div>
   <div class="l3" aria-live="polite">
-    <div class="l3-photo"><img alt="" data-ref="photo"></div>
+    <div class="l3-photo" data-ref="photoBox" hidden><img alt="" data-ref="photo"></div>
     <div class="l3-strip"></div>
     <div class="l3-body">
-      <div class="l3-tag" data-ref="tag"></div>
-      <div class="l3-name">
-        <div class="l3-first" data-ref="firstName"></div>
-        <div class="l3-last" data-ref="lastName"></div>
+      <div class="l3-head">
+        <span class="l3-event-icon" data-ref="cardIcon" aria-hidden="true"></span>
+        <span class="l3-tag" data-ref="tag"></span>
+        <img class="l3-team-logo" alt="" data-ref="cardTeamLogo" hidden>
       </div>
-      <div class="l3-meta" data-ref="cardMeta"></div>
+      <div class="l3-name" data-ref="playerName"></div>
+      <div class="l3-assist" data-ref="assist"></div>
     </div>
   </div>
   <div class="ht">
@@ -146,7 +157,7 @@ root.innerHTML = `
     <div class="ht-teams">
       <div class="ht-team"><img class="ht-logo" alt="" hidden><span data-ref="htHome"></span></div>
       <div class="ht-score" data-ref="htScore"></div>
-      <div class="ht-team ht-team--away"><span data-ref="htAway"></span><img class="ht-logo" alt="" hidden></div>
+      <div class="ht-team"><span data-ref="htAway"></span><img class="ht-logo" alt="" hidden></div>
     </div>
     <div class="ht-stats">${statRowsHtml('full')}</div>
   </div>
@@ -183,12 +194,13 @@ const el = {
   htAway: ref('htAway'),
   htScore: ref('htScore'),
   card: root.querySelector<HTMLElement>('.l3')!,
-  photoBox: root.querySelector<HTMLElement>('.l3-photo')!,
+  photoBox: ref('photoBox'),
   photo: ref<HTMLImageElement>('photo'),
   tag: ref('tag'),
-  firstName: ref('firstName'),
-  lastName: ref('lastName'),
-  cardMeta: ref('cardMeta'),
+  cardIcon: ref('cardIcon'),
+  cardTeamLogo: ref<HTMLImageElement>('cardTeamLogo'),
+  playerName: ref('playerName'),
+  assist: ref('assist'),
 }
 
 /** Пишем в DOM только изменившееся — иначе браузер пересчитывает раскладку зря. */
@@ -206,11 +218,11 @@ function setLogo(img: HTMLImageElement, url: string | null) {
 }
 
 el.photo.addEventListener('error', () => {
-  if (el.photo.src !== SILHOUETTE) {
-    el.photo.src = SILHOUETTE
-    el.photoBox.classList.remove('is-logo')
-  }
+  el.photo.removeAttribute('src')
+  el.photoBox.hidden = true
 })
+
+el.cardTeamLogo.addEventListener('error', () => setLogo(el.cardTeamLogo, null))
 
 // ---------- Табло ----------
 
@@ -424,58 +436,27 @@ const queue: Card[] = []
 let current: Card | null = null
 let hideTimer: number | undefined
 
-function splitName(fullName: string): { firstName: string; lastName: string } {
-  const [lastName = fullName, firstName = ''] = fullName.trim().split(/\s+/)
-  return { firstName, lastName }
-}
+function buildCard(event: PublicEvent, match: PublicMatch): Card | null {
+  const kind = CARD_KINDS[event.type]
+  if (!kind || !event.playerName || event.isVoided) return null
 
-function buildCards(page: PublicMatchPage): Map<string, Card> {
-  const { match: m, events } = page
-  const cards = new Map<string, Card>()
-  let home = 0
-  let away = 0
+  const isHome = event.teamId ? event.teamId === match.homeTeamId : event.teamName === match.homeTeamName
+  const isAway = event.teamId ? event.teamId === match.awayTeamId : event.teamName === match.awayTeamName
+  const teamLogoUrl = isHome ? match.homeTeamLogoUrl : isAway ? match.awayTeamLogoUrl : null
 
-  for (const event of events) {
-    const kind = CARD_KINDS[event.type]
-    if (!kind || !event.playerName) continue
-
-    const isAway = event.teamId ? event.teamId === m.awayTeamId : event.teamName === m.awayTeamName
-    let score: string | null = null
-
-    if ((kind === 'goal' || kind === 'own-goal') && !event.isVoided) {
-      // Автогол засчитывается сопернику команды игрока.
-      const awayScores = kind === 'own-goal' ? !isAway : isAway
-      // Бонусный мяч идёт в счёт за два.
-      const weight = kind === 'goal' && event.goalKind === 'Bonus' ? 2 : 1
-      if (awayScores) away += weight
-      else home += weight
-      score = `${home} : ${away}`
-    }
-
-    cards.set(event.id, {
-      id: event.id,
-      kind,
-      tag: cardTag(kind, event),
-      ...splitName(event.playerName),
-      teamName: event.teamName ?? (isAway ? m.awayTeamName : m.homeTeamName),
-      teamLogoUrl: isAway ? m.awayTeamLogoUrl : m.homeTeamLogoUrl,
-      photoUrl: event.playerPhotoUrl ?? null,
-      minute: minuteOf(event, m),
-      score,
-    })
+  return {
+    id: event.id,
+    kind,
+    tag: cardTag(kind, event),
+    icon: cardIcon(kind, event.goalKind),
+    teamLogoUrl,
+    playerName: event.playerName,
+    assistName: kind === 'goal' || kind === 'own-goal' ? event.relatedPlayerName?.trim() || null : null,
+    photoUrl: event.playerPhotoUrl ?? null,
   }
-
-  return cards
-}
-
-function minuteOf(event: PublicEvent, m: PublicMatch): string | null {
-  if (event.elapsedSeconds == null) return null
-  return formatMinute(event.period ?? m.currentPeriod, event.elapsedSeconds, m.periodDurationMinutes)
 }
 
 function handleEvents(page: PublicMatchPage) {
-  const cards = buildCards(page)
-
   // При открытии оверлея старые события не всплывают — только то, что случится дальше.
   if (!initialized) {
     for (const event of page.events) seenEvents.add(event.id)
@@ -487,8 +468,8 @@ function handleEvents(page: PublicMatchPage) {
   for (const event of page.events) {
     if (seenEvents.has(event.id)) continue
     seenEvents.add(event.id)
-    const card = cards.get(event.id)
-    if (card && !event.isVoided) fresh.push(card)
+    const card = buildCard(event, page.match)
+    if (card) fresh.push(card)
   }
 
   for (const event of page.events) {
@@ -517,34 +498,17 @@ async function showNext() {
   current = card ?? null
   if (!card) return
 
-  await preload(card.photoUrl ?? card.teamLogoUrl)
+  await preload(card.photoUrl)
   // Пока грузилось фото, событие могли отменить.
   if (current !== card) return
 
-  const photo = card.photoUrl ?? card.teamLogoUrl ?? SILHOUETTE
-  el.photo.src = photo
-  el.photoBox.classList.toggle('is-logo', !card.photoUrl && !!card.teamLogoUrl)
-  el.tag.innerHTML = card.tag
-  setText(el.firstName, card.firstName)
-  setText(el.lastName, card.lastName)
-
-  el.cardMeta.replaceChildren()
-  if (card.teamLogoUrl) {
-    const logo = document.createElement('img')
-    logo.src = card.teamLogoUrl
-    logo.alt = ''
-    el.cardMeta.append(logo)
-  }
-  el.cardMeta.append(card.teamName)
-  for (const [text, bold] of [
-    [card.minute, false],
-    [card.score, true],
-  ] as const) {
-    if (!text) continue
-    const node = document.createElement(bold ? 'b' : 'span')
-    node.textContent = text
-    el.cardMeta.append(document.createElement('i'), node)
-  }
+  setLogo(el.photo, card.photoUrl)
+  el.photoBox.hidden = el.photo.hidden
+  el.cardIcon.innerHTML = card.icon
+  setText(el.tag, card.tag)
+  setLogo(el.cardTeamLogo, card.teamLogoUrl)
+  setText(el.playerName, card.playerName)
+  setText(el.assist, card.assistName ? `Ассистент: ${card.assistName}` : '')
 
   el.card.className = `l3 l3--${card.kind}`
   void el.card.offsetWidth
@@ -674,6 +638,10 @@ function startOverlay(source: MatchSource) {
 
 const params = new URLSearchParams(location.search)
 const matchParam = params.get('match')?.trim()
+const theme = params.get('theme')
+if (theme !== 'classic') {
+  document.documentElement.dataset.theme = theme === 'electric' || theme === 'ivory' ? theme : 'emerald'
+}
 
 if (params.has('demo')) {
   void import('./demo').then(({ createDemoSource }) =>
