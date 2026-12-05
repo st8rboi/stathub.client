@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { serverClockOffsetMs } from '../../src/api/serverClock'
@@ -21,7 +21,7 @@ import { useMatchRosters, type RosterPlayer } from '../../src/hooks/useMatchRost
 import { useStageBans } from '../../src/hooks/useStageBans'
 import { useTeamNames } from '../../src/hooks/useTeamNames'
 import { formatClock, formatDateTime, shortId } from '../../src/match/format'
-import { canStartNextPeriod, periodLabel, statusLabels, statusTones } from '../../src/match/status'
+import { canEndPeriod, periodLabel, statusLabels, statusTones } from '../../src/match/status'
 import { useMatchClock } from '../../src/match/useMatchClock'
 import { forgetMatch } from '../../src/storage/recentMatches'
 import { colors, fontSize, radius, spacing } from '../../src/theme'
@@ -52,8 +52,8 @@ type Sheet =
   | { kind: 'card-player'; teamId: string }
   | { kind: 'card-type'; teamId: string; playerId?: string }
   | { kind: 'void'; event: MatchEvent }
+  | { kind: 'end-period'; period: number }
   | { kind: 'finish' }
-  | { kind: 'next-period' }
 
 function clockHint(status: string): string {
   switch (status) {
@@ -61,6 +61,8 @@ function clockHint(status: string): string {
       return 'Игровое время тайма'
     case 'Pause':
       return 'Пауза — время остановлено'
+    case 'Halftime':
+      return 'Итоговое время тайма'
     case 'Finished':
       return 'Матч завершён'
     case 'Cancelled':
@@ -78,13 +80,27 @@ export default function MatchScreen() {
   const { status: authStatus } = useAuth()
 
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  const periodChangePending = useRef(false)
 
   const stateQuery = useMatchStateQuery(id)
   const events = useMatchEvents(id, stateQuery.data)
 
   // Статус с учётом очереди: кнопки и секундомер реагируют сразу, даже без связи.
   const serverMatch = stateQuery.data?.match ?? stateQuery.cachedMatch
-  const match = serverMatch ? projectMatch(serverMatch, events.pending, serverClockOffsetMs()) : null
+  const serverEventIds = new Set(stateQuery.data?.events.map((event) => event.id))
+  const pendingEvents = events.pending.filter((event) => !serverEventIds.has(event.id))
+  const match = serverMatch ? projectMatch(serverMatch, pendingEvents, serverClockOffsetMs()) : null
+
+  const enqueuePeriodChange = async (type: 'PeriodEnded' | 'PeriodStarted') => {
+    if (periodChangePending.current) return
+
+    periodChangePending.current = true
+    try {
+      await events.enqueue({ type })
+    } finally {
+      periodChangePending.current = false
+    }
+  }
 
   const clock = useMatchClock(match ?? undefined)
   const teamLabel = useTeamNames(match ? [match.homeTeamId, match.awayTeamId] : [])
@@ -403,6 +419,25 @@ export default function MatchScreen() {
         }
       }
 
+      case 'end-period': {
+        if (match.currentPeriod !== sheet.period || !canEndPeriod(match)) return null
+
+        const label = `Закончить ${sheet.period}-й тайм`
+        return {
+          title: `${label}?`,
+          message: 'Секундомер остановится, и матч перейдёт на перерыв.',
+          options: [
+            {
+              label,
+              onPress: () => {
+                setSheet(null)
+                void enqueuePeriodChange('PeriodEnded')
+              },
+            },
+          ],
+        }
+      }
+
       case 'finish':
         return {
           title: 'Завершить матч?',
@@ -414,21 +449,6 @@ export default function MatchScreen() {
               onPress: () => {
                 setSheet(null)
                 void events.enqueue({ type: 'MatchFinished' })
-              },
-            },
-          ],
-        }
-
-      case 'next-period':
-        return {
-          title: 'Следующий тайм',
-          message: `Матч перейдёт на тайм ${match.currentPeriod + 1} из ${match.periodsCount}.`,
-          options: [
-            {
-              label: 'Продолжить',
-              onPress: () => {
-                setSheet(null)
-                void events.enqueue({ type: 'PeriodStarted' })
               },
             },
           ],
@@ -523,7 +543,22 @@ export default function MatchScreen() {
             <Text style={styles.clockHint}>{clockHint(match.status)}</Text>
           </View>
 
-          {/* Управление матчем — в один ряд, чтобы не занимать пол-экрана. */}
+          {canEndPeriod(match) ? (
+            <Button
+              title={`Закончить ${match.currentPeriod}-й тайм`}
+              compact
+              onPress={() => setSheet({ kind: 'end-period', period: match.currentPeriod })}
+            />
+          ) : null}
+
+          {match.status === 'Halftime' ? (
+            <Button
+              title={`Начать ${match.currentPeriod + 1}-й тайм`}
+              compact
+              onPress={() => void enqueuePeriodChange('PeriodStarted')}
+            />
+          ) : null}
+
           <View style={styles.controlsRow}>
             {match.status === 'Scheduled' ? (
               <Button
@@ -535,58 +570,32 @@ export default function MatchScreen() {
             ) : null}
 
             {match.status === 'InProgress' ? (
-              <>
-                <Button
-                  title="Пауза"
-                  variant="secondary"
-                  compact
-                  style={styles.controlButton}
-                  onPress={() => void events.enqueue({ type: 'MatchPaused' })}
-                />
-                {canStartNextPeriod(match) ? (
-                  <Button
-                    title={`Тайм ${match.currentPeriod + 1}`}
-                    variant="secondary"
-                    compact
-                    style={styles.controlButton}
-                    onPress={() => setSheet({ kind: 'next-period' })}
-                  />
-                ) : null}
-                <Button
-                  title="Завершить"
-                  variant="danger"
-                  compact
-                  style={styles.controlButton}
-                  onPress={() => setSheet({ kind: 'finish' })}
-                />
-              </>
+              <Button
+                title="Пауза"
+                variant="secondary"
+                compact
+                style={styles.controlButton}
+                onPress={() => void events.enqueue({ type: 'MatchPaused' })}
+              />
             ) : null}
 
             {match.status === 'Pause' ? (
-              <>
-                <Button
-                  title="Продолжить"
-                  compact
-                  style={styles.controlButton}
-                  onPress={() => void events.enqueue({ type: 'MatchResumed' })}
-                />
-                {canStartNextPeriod(match) ? (
-                  <Button
-                    title={`Тайм ${match.currentPeriod + 1}`}
-                    variant="secondary"
-                    compact
-                    style={styles.controlButton}
-                    onPress={() => setSheet({ kind: 'next-period' })}
-                  />
-                ) : null}
-                <Button
-                  title="Завершить"
-                  variant="danger"
-                  compact
-                  style={styles.controlButton}
-                  onPress={() => setSheet({ kind: 'finish' })}
-                />
-              </>
+              <Button
+                title="Продолжить"
+                compact
+                style={styles.controlButton}
+                onPress={() => void events.enqueue({ type: 'MatchResumed' })}
+              />
+            ) : null}
+
+            {match.status === 'InProgress' || match.status === 'Pause' || match.status === 'Halftime' ? (
+              <Button
+                title="Завершить"
+                variant="danger"
+                compact
+                style={styles.controlButton}
+                onPress={() => setSheet({ kind: 'finish' })}
+              />
             ) : null}
           </View>
 

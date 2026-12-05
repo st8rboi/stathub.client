@@ -4,6 +4,7 @@ export const statusLabels: Record<MatchStatus, string> = {
   Scheduled: 'Запланирован',
   InProgress: 'Идёт',
   Pause: 'Пауза',
+  Halftime: 'Перерыв',
   Finished: 'Завершён',
   Cancelled: 'Отменён',
 }
@@ -14,21 +15,22 @@ export const statusTones: Record<MatchStatus, StatusTone> = {
   Scheduled: 'neutral',
   InProgress: 'live',
   Pause: 'pause',
+  Halftime: 'pause',
   Finished: 'done',
   Cancelled: 'done',
 }
 
 /**
  * Допустимые действия повторяют правила домена `Match`:
- * начать — только из Scheduled, остановить/завершить — только из InProgress,
- * возобновить — только из Pause, следующий тайм — из InProgress или Pause.
+ * Пауза оставляет судью в текущем тайме. Завершение тайма открывает перерыв,
+ * из которого судья запускает следующий тайм.
  * Клиент проверяет это, чтобы не показывать кнопки, которые сервер отклонит.
  */
 export const canStart = (match: Match) => match.status === 'Scheduled'
 export const canStop = (match: Match) => match.status === 'InProgress'
 export const canResume = (match: Match) => match.status === 'Pause'
 export const canFinish = (match: Match) => match.status === 'InProgress'
-export const canStartNextPeriod = (match: Match) =>
+export const canEndPeriod = (match: Match) =>
   (match.status === 'InProgress' || match.status === 'Pause') && match.currentPeriod < match.periodsCount
 
 export const isTerminal = (match: Match) => match.status === 'Finished' || match.status === 'Cancelled'

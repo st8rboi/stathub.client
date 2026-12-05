@@ -38,7 +38,7 @@ type EventRow = {
 }
 
 /** Служебные события не показываем строками: начало периодов — заголовки, отмена — зачёркивание. */
-const HIDDEN_EVENTS = new Set(['EventVoided', 'MatchFinished', 'MatchPaused', 'MatchResumed'])
+const HIDDEN_EVENTS = new Set(['EventVoided', 'MatchFinished', 'MatchPaused', 'MatchResumed', 'PeriodEnded'])
 
 function periodTitle(period: number): string {
   return `${period}-й тайм`

@@ -4,6 +4,7 @@ export const matchStatusLabels: Record<string, string> = {
   Scheduled: 'Запланирован',
   InProgress: 'Идёт',
   Pause: 'Пауза',
+  Halftime: 'Перерыв',
   Finished: 'Завершён',
   Cancelled: 'Отменён',
 }
@@ -109,7 +110,7 @@ export function formatElapsed(match: PeriodClock, nowMs = Date.now()): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-export const isLiveMatch = (status: string) => status === 'InProgress' || status === 'Pause'
+export const isLiveMatch = (status: string) => status === 'InProgress' || status === 'Pause' || status === 'Halftime'
 
 /** «Сажин Алексей Николаевич» → «Сажин А.»: в протоколе, как на флешскоре, фамилия и инициал. */
 export function shortPlayerName(fullName: string): string {

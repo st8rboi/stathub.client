@@ -95,7 +95,7 @@ export function createDemoSource(withBackground: boolean, halftime: boolean, pre
         awayTeamId: AWAY.id,
         awayTeamName: AWAY.name,
         awayTeamLogoUrl: AWAY.logo,
-        status: !started ? 'Scheduled' : halftime ? 'Pause' : 'InProgress',
+        status: !started ? 'Scheduled' : halftime ? 'Halftime' : 'InProgress',
         homeScore,
         awayScore,
         currentPeriod: 1,

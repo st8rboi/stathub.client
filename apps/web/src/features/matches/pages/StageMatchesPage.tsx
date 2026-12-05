@@ -20,8 +20,8 @@ import type { Match, MatchStatus } from '../types'
 
 type Filter = 'upcoming' | 'finished' | 'attention' | 'all'
 
-const UPCOMING_STATUSES: MatchStatus[] = ['Scheduled', 'InProgress', 'Pause']
-const LIVE_STATUSES: MatchStatus[] = ['InProgress', 'Pause']
+const UPCOMING_STATUSES: MatchStatus[] = ['Scheduled', 'InProgress', 'Pause', 'Halftime']
+const LIVE_STATUSES: MatchStatus[] = ['InProgress', 'Pause', 'Halftime']
 
 const isUpcoming = (match: Match) => UPCOMING_STATUSES.includes(match.status)
 /** Править и удалять можно только не начатый матч (сервер ещё проверит, что нет событий). */

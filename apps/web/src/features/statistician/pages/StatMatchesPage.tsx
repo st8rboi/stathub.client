@@ -10,6 +10,7 @@ import type { AssignedMatch } from '../types'
 const order: Record<AssignedMatch['status'], number> = {
   InProgress: 0,
   Pause: 0,
+  Halftime: 0,
   Scheduled: 1,
   Finished: 2,
   Cancelled: 3,
