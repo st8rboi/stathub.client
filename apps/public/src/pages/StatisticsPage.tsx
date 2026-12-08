@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PlayerLink } from '@/components/PlayerLink'
 import { TeamLink } from '@/components/TeamLink'
-import type { PlayerStatisticsRow } from '@/api/types'
+import type { PlayerStatisticsRow, StatisticsRound } from '@/api/types'
 import { Skeleton } from '@/components/Skeleton'
 import { publicApi } from '@/api/publicApi'
 import { useLeague, useLeagues, useTournamentStatistics } from '@/hooks'
@@ -84,6 +84,15 @@ function qualifies(section: SectionId, row: PlayerStatisticsRow): boolean {
  * соревнования, общий список бомбардиров на турнир смешивал бы их. Если дивизион один,
  * переключателя нет. Разделы — отдельные «топы» с разной сортировкой.
  */
+function roundLabel(round: StatisticsRound): string {
+  const formatDay = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}`
+  const firstDay = formatDay(round.firstDay)
+  const dates = round.firstDay === round.lastDay ? firstDay : `${firstDay}–${formatDay(round.lastDay)}`
+  return round.number === null
+    ? `${round.stageName} · ${dates}`
+    : `${round.stageName} · ${round.number} тур (${dates})`
+}
+
 export default function StatisticsPage() {
   const [params, setParams] = useSearchParams()
   const leagues = useLeagues('', '')
@@ -100,10 +109,17 @@ export default function StatisticsPage() {
 
   // По умолчанию — самый новый турнир лиги (текущий сезон): API отдаёт их от новых к старым.
   const tournamentId = params.get('tournament') ?? tournaments[0]?.id ?? ''
-  const statistics = useTournamentStatistics(tournamentId, params.get('division') ?? '')
+  const divisionId = params.get('division') || undefined
+  const roundKey = params.get('round') || undefined
+  const timeZone = params.get('timeZone') || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  const filters = { divisionId, round: roundKey, timeZone }
+  const statistics = useTournamentStatistics(tournamentId, filters)
   const divisions = statistics.data?.divisions ?? []
+  const rounds = statistics.isPlaceholderData && divisionId && statistics.data?.divisionId !== divisionId
+    ? []
+    : statistics.data?.rounds ?? []
 
-  const rows = statistics.data?.rows ?? []
+  const rows = statistics.isPlaceholderData ? [] : statistics.data?.rows ?? []
 
   const sectionRows = useMemo(() => {
     return rows
@@ -117,7 +133,10 @@ export default function StatisticsPage() {
   const columns = columnsFor(section)
   const topRows = sectionRows.slice(0, TOP_SIZE)
   const xlsxUrl = tournamentId
-    ? publicApi.tournamentStatisticsXlsxUrl(tournamentId, statistics.data?.divisionId ?? undefined)
+    ? publicApi.tournamentStatisticsXlsxUrl(tournamentId, {
+        ...filters,
+        divisionId: statistics.data?.divisionId ?? divisionId,
+      })
     : ''
 
   const onLeagueChange = (value: string) => {
@@ -132,6 +151,17 @@ export default function StatisticsPage() {
 
   const onDivisionChange = (value: string) => {
     setParams({ league: activeSlug, tournament: tournamentId, division: value })
+  }
+
+  const onRoundChange = (value: string) => {
+    const next = new URLSearchParams({ league: activeSlug, tournament: tournamentId })
+    const selectedDivision = statistics.data?.divisionId ?? divisionId
+    if (selectedDivision) next.set('division', selectedDivision)
+    if (value) {
+      next.set('round', value)
+      next.set('timeZone', timeZone)
+    }
+    setParams(next)
   }
 
   return (
@@ -182,6 +212,23 @@ export default function StatisticsPage() {
             </select>
           </label>
         )}
+
+        {(rounds.length > 0 || roundKey) && (
+          <label>
+            Тур
+            <select value={roundKey ?? ''} onChange={(event) => onRoundChange(event.target.value)}>
+              <option value="">Все туры</option>
+              {roundKey && !rounds.some((round) => round.key === roundKey) && (
+                <option value={roundKey}>Выбранный тур</option>
+              )}
+              {rounds.map((round) => (
+                <option key={round.key} value={round.key}>
+                  {roundLabel(round)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       {statistics.error && (
@@ -219,9 +266,9 @@ export default function StatisticsPage() {
             ))}
           </nav>
 
-          {statistics.isPending && <Skeleton rows={6} />}
+          {(statistics.isPending || statistics.isPlaceholderData) && <Skeleton rows={6} />}
 
-          {statistics.isSuccess && sectionRows.length === 0 && (
+          {statistics.isSuccess && !statistics.isPlaceholderData && sectionRows.length === 0 && (
             <p className="notice">В этом разделе пока нет данных: всё появится после матчей.</p>
           )}
 

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { publicApi } from './api/publicApi'
+import { publicApi, type StatisticsFilters } from './api/publicApi'
 import type { PublicMatch, StandingsRow } from './api/types'
 import { isLiveMatch } from './labels'
 
@@ -14,8 +14,8 @@ export const publicKeys = {
   live: () => ['public', 'live'] as const,
   matchDays: (timeZone: string) => ['public', 'match-days', timeZone] as const,
   schedule: (fromUtc: string, toUtc: string) => ['public', 'schedule', fromUtc, toUtc] as const,
-  statistics: (tournamentId: string, divisionId: string) =>
-    ['public', 'statistics', tournamentId, divisionId] as const,
+  statistics: (tournamentId: string, filters: StatisticsFilters) =>
+    ['public', 'statistics', tournamentId, filters] as const,
 }
 
 export const useLeagues = (club: string, city: string) =>
@@ -88,12 +88,12 @@ export const useMatch = (matchId: string) =>
 export const useLive = () =>
   useQuery({ queryKey: publicKeys.live(), queryFn: () => publicApi.live(), refetchInterval: 30_000 })
 
-export const useTournamentStatistics = (tournamentId: string, divisionId: string) =>
+export const useTournamentStatistics = (tournamentId: string, filters: StatisticsFilters) =>
   useQuery({
-    queryKey: publicKeys.statistics(tournamentId, divisionId),
-    queryFn: () => publicApi.tournamentStatistics(tournamentId, divisionId || undefined),
+    queryKey: publicKeys.statistics(tournamentId, filters),
+    queryFn: () => publicApi.tournamentStatistics(tournamentId, filters),
     enabled: !!tournamentId,
-    // Переключение дивизиона не мигает скелетоном: старые строки видны, пока грузятся новые.
+    // Сохраняем варианты фильтров при загрузке новых строк.
     placeholderData: (previous) => (previous?.tournament.id === tournamentId ? previous : undefined),
   })
 
