@@ -11,6 +11,12 @@ import type {
   TournamentStatistics,
 } from './types'
 
+export type StatisticsFilters = {
+  divisionId?: string
+  round?: string
+  timeZone?: string
+}
+
 function query(params: Record<string, string | undefined>): string {
   const search = new URLSearchParams()
 
@@ -44,10 +50,8 @@ export const publicApi = {
   /** Профиль игрока: выступления в опубликованных лигах. */
   player: (playerId: string) => request<PublicPlayerPage>(`/public/players/${playerId}`),
   live: () => request<PublicMatch[]>('/public/live'),
-  /** Статистика игроков одного дивизиона турнира; без divisionId сервер отдаёт первый дивизион. */
-  tournamentStatistics: (tournamentId: string, divisionId?: string) =>
-    request<TournamentStatistics>(`/public/tournaments/${tournamentId}/statistics${query({ divisionId })}`),
-  /** Ссылка на полную статистику дивизиона файлом .xlsx (скачивается браузером, без fetch). */
-  tournamentStatisticsXlsxUrl: (tournamentId: string, divisionId?: string) =>
-    `/api/public/tournaments/${tournamentId}/statistics.xlsx${query({ divisionId })}`,
+  tournamentStatistics: (tournamentId: string, filters: StatisticsFilters) =>
+    request<TournamentStatistics>(`/public/tournaments/${tournamentId}/statistics${query(filters)}`),
+  tournamentStatisticsXlsxUrl: (tournamentId: string, filters: StatisticsFilters) =>
+    `/api/public/tournaments/${tournamentId}/statistics.xlsx${query(filters)}`,
 }

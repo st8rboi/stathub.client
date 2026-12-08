@@ -223,12 +223,22 @@ export type PublicTournamentHeader = {
   leagueLogoUrl: string | null
 }
 
-/** Статистика игроков одного дивизиона турнира; divisions — все дивизионы для переключателя. */
+export type StatisticsRound = {
+  key: string
+  stageName: string
+  number: number | null
+  firstDay: string
+  lastDay: string
+}
+
+/** Статистика игроков одного дивизиона турнира с фильтром по туру. */
 export type TournamentStatistics = {
   tournament: PublicTournamentHeader
   rows: PlayerStatisticsRow[]
   divisionId: string | null
   divisions: { id: string; name: string; order: number }[]
+  rounds: StatisticsRound[]
+  selectedRound: StatisticsRound | null
 }
 
 export type PublicTeam = {
