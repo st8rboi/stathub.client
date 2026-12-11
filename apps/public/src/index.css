@@ -2145,17 +2145,29 @@ a.standings-live-score:focus-visible {
 
   .tabbar {
     position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    right: calc(12px + var(--safe-right));
+    bottom: calc(8px + var(--safe-bottom));
+    left: calc(12px + var(--safe-left));
     z-index: 20;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
-    background: rgba(255, 255, 255, 0.92);
-    -webkit-backdrop-filter: saturate(180%) blur(14px);
-    backdrop-filter: saturate(180%) blur(14px);
-    border-top: 1px solid var(--border);
+    height: var(--tabbar-height);
+    max-width: 420px;
+    margin-inline: auto;
+    padding: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 999px;
+    background: #f5faf7;
+    box-shadow: inset 0 1px 2px white, inset 0 -1px 3px rgba(27, 74, 54, 0.14),
+      0 4px 18px rgba(15, 27, 45, 0.16);
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .tabbar {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.85), rgba(241, 252, 246, 0.68));
+      -webkit-backdrop-filter: blur(18px) saturate(155%);
+      backdrop-filter: blur(18px) saturate(155%);
+    }
   }
 
   .tabbar a {
@@ -2164,14 +2176,16 @@ a.standings-live-score:focus-visible {
     align-items: center;
     justify-content: center;
     gap: 2px;
-    height: var(--tabbar-height);
+    border-radius: inherit;
     font-size: 11px;
     font-weight: 600;
-    color: var(--muted);
+    color: var(--text-soft);
   }
 
   .tabbar a.active {
     color: var(--green-dark);
+    background: linear-gradient(145deg, #e1faeb, #b9edce);
+    box-shadow: inset 0 1px 1px white, 0 1px 3px rgba(12, 115, 52, 0.16);
   }
 
   .tabbar svg {
