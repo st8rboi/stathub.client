@@ -88,13 +88,13 @@ function cardTag(kind: CardKind, event: PublicEvent): string {
   return CARD_TAGS[kind]
 }
 
-function cardIcon(kind: CardKind, goalKind: PublicEvent['goalKind']): string {
+function cardIcon(kind: CardKind, { goalKind, scoreValue }: PublicEvent): string {
   if (kind === 'yellow' || kind === 'red') return '<span class="l3-card" aria-hidden="true"></span>'
+  if (scoreValue === 2 || goalKind === 'Bonus') {
+    return `${BALL_ICON}<span class="l3-ball-mark l3-ball-mark--bonus" aria-hidden="true">×2</span>`
+  }
   if (kind === 'goal' && goalKind === 'Penalty') {
     return `${BALL_ICON}<span class="l3-ball-mark" aria-hidden="true">П</span>`
-  }
-  if (kind === 'goal' && goalKind === 'Bonus') {
-    return `${BALL_ICON}<span class="l3-ball-mark l3-ball-mark--bonus" aria-hidden="true">×2</span>`
   }
   return BALL_ICON
 }
@@ -123,6 +123,11 @@ root.innerHTML = `
       <div class="bug-clock"><small data-ref="period"></small><span data-ref="time"></span></div>
     </div>
     <div class="bug-accent"></div>
+    <div class="bug-bonus" data-ref="bonus" hidden>
+      <b>×2</b>
+      <div><small>Бонусный мяч</small><strong data-ref="bonusTeam"></strong></div>
+      <time data-ref="bonusTime"></time>
+    </div>
     <div class="bug-stats" data-ref="stats">${statRowsHtml('short')}</div>
   </div>
   <div class="pre">
@@ -171,6 +176,9 @@ const el = {
   clock: root.querySelector<HTMLElement>('.bug-clock')!,
   period: ref('period'),
   time: ref('time'),
+  bonus: ref('bonus'),
+  bonusTeam: ref('bonusTeam'),
+  bonusTime: ref('bonusTime'),
   stats: ref('stats'),
   preview: root.querySelector<HTMLElement>('.pre')!,
   preHomeLogo: root.querySelectorAll<HTMLImageElement>('.pre-logo')[0],
@@ -221,6 +229,7 @@ el.cardTeamLogo.addEventListener('error', () => setLogo(el.cardTeamLogo, null))
 // ---------- Табло ----------
 
 let match: PublicMatch | null = null
+let bonusBall: PublicMatchPage['bonusBall']
 let shownScore: [number, number] | null = null
 
 function renderBug(next: PublicMatch) {
@@ -285,6 +294,23 @@ function matchSeconds(current: PublicMatch): number {
   return offset + elapsed
 }
 
+function formatSeconds(total: number) {
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+function renderBonus(current: PublicMatch) {
+  const nowMs = current.pausedAtUtc ? Date.parse(current.pausedAtUtc) : Date.now()
+  const seconds = bonusBall ? Math.ceil((Date.parse(bonusBall.expiresAtUtc) - nowMs) / 1000) : 0
+  if (!bonusBall || !(seconds > 0) || (current.status !== 'InProgress' && current.status !== 'Pause')) {
+    el.bonus.hidden = true
+    return
+  }
+
+  setText(el.bonusTeam, bonusBall.teamId === current.homeTeamId ? current.homeTeamName : current.awayTeamName)
+  setText(el.bonusTime, formatSeconds(seconds))
+  el.bonus.hidden = false
+}
+
 /** Часы как в ТВ-табло. */
 function renderClock() {
   if (!match) return
@@ -304,10 +330,11 @@ function renderClock() {
     const total = matchSeconds(match)
 
     period = periodLabel(match)
-    time = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+    time = formatSeconds(total)
     stopped = match.status === 'Pause' || match.status === 'Halftime'
   }
 
+  renderBonus(match)
   setText(el.period, period)
   setText(el.time, time)
   el.clock.classList.toggle('is-stopped', stopped)
@@ -423,7 +450,7 @@ function buildCard(event: PublicEvent, match: PublicMatch): Card | null {
     id: event.id,
     kind,
     tag: cardTag(kind, event),
-    icon: cardIcon(kind, event.goalKind),
+    icon: cardIcon(kind, event),
     teamLogoUrl,
     playerName: event.playerName,
     assistName: kind === 'goal' || kind === 'own-goal' ? event.relatedPlayerName?.trim() || null : null,
@@ -589,6 +616,7 @@ function startOverlay(source: MatchSource) {
 
     try {
       const page = await source.load()
+      bonusBall = page.bonusBall
       renderBug(page.match)
       renderStats(page.statistics)
       handleEvents(page)
@@ -613,6 +641,10 @@ function startOverlay(source: MatchSource) {
 
 const params = new URLSearchParams(location.search)
 const matchParam = params.get('match')?.trim()
+// ?bonusStyle=compact (слева), label (слева с подписью) или pill (по центру).
+const bonusStyle = params.get('bonusStyle')
+el.bonus.dataset.layout = bonusStyle === 'label' || bonusStyle === 'pill' ? bonusStyle : 'compact'
+
 const theme = params.get('theme')
 if (theme !== 'classic') {
   document.documentElement.dataset.theme = theme === 'electric' || theme === 'ivory' ? theme : 'emerald'

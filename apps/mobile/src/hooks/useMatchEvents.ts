@@ -67,14 +67,14 @@ export function useMatchEvents(matchId: string, state: MatchState | undefined) {
     state?.events.reduce((max, event) => Math.max(max, event.sequenceNumber), 0) ?? 0
 
   const enqueue = useCallback(
-    async (input: NewEventInput) => {
+    async (input: NewEventInput, clientTimestampUtc = new Date().toISOString()) => {
       try {
         const { events } = await appendEvent(
           matchId,
           {
             ...input,
             id: createEventId(),
-            clientTimestampUtc: new Date().toISOString(),
+            clientTimestampUtc,
           },
           serverMaxSequence,
         )

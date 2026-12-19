@@ -33,6 +33,7 @@ export const eventTypeLabels: Record<string, string> = {
   MatchFinished: 'Финальный свисток',
   GoalkeeperAssigned: 'Вратарь на матч',
   PenaltyMissed: 'Незабитый пенальти',
+  BonusBallStarted: 'Бонусный мяч',
 }
 
 /** Подписи видов гола; у обычного гола подписи нет. */

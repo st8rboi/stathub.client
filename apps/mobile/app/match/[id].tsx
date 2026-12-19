@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 
-import { serverClockOffsetMs } from '../../src/api/serverClock'
+import { serverClockOffsetMs, serverNowMs } from '../../src/api/serverClock'
 import type { MatchEvent } from '../../src/api/types'
 import { useAuth } from '../../src/auth/AuthProvider'
 import {
@@ -35,13 +35,14 @@ import { Screen } from '../../src/ui/Screen'
  * Что отмечает судья кнопкой «Гол»: вид гола, автогол или незабитый пенальти.
  * Автогол и незабитый пенальти — отдельные типы событий, остальное — `Goal` с видом.
  */
-type GoalChoice = 'Regular' | 'Penalty' | 'Bonus' | 'OwnGoal' | 'PenaltyMissed'
+type GoalChoice = 'Regular' | 'Penalty' | 'OwnGoal' | 'PenaltyMissed'
 
-/** Ассистента спрашиваем только у гола с игры и бонусного: у пенальти и автогола его нет. */
-const goalChoiceHasAssist = (choice: GoalChoice) => choice === 'Regular' || choice === 'Bonus'
+/** Ассистента спрашиваем только у гола с игры: у пенальти и автогола его нет. */
+const goalChoiceHasAssist = (choice: GoalChoice) => choice === 'Regular'
 
 /** Диалоги на экране: Alert на web не работает, поэтому все подтверждения — нижним листом. */
 type Sheet =
+  | { kind: 'bonus-team' }
   | { kind: 'goal-kind' }
   | { kind: 'goal-team'; choice: GoalChoice }
   // teamId — команда игрока события: у автогола это соперник команды, которой засчитан гол.
@@ -81,6 +82,8 @@ export default function MatchScreen() {
 
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const periodChangePending = useRef(false)
+  const bonusPending = useRef(false)
+  const goalTimestamp = useRef<string | undefined>(undefined)
 
   const stateQuery = useMatchStateQuery(id)
   const events = useMatchEvents(id, stateQuery.data)
@@ -137,8 +140,9 @@ export default function MatchScreen() {
 
   // Счёт — проекция протокола и очереди. Если протокола на устройстве нет (матч не успел
   // скачаться), к последнему известному счёту прибавляем только то, что отмечено здесь.
-  const mergedEvents = mergeEvents(stateQuery.data?.events ?? [], events.pending, id)
-  const queuedScore = computeScore(match, mergedEvents)
+  const mergedEvents = mergeEvents(stateQuery.data?.events ?? [], events.pending, id, serverClockOffsetMs())
+  const queuedScore = computeScore(match, mergedEvents, serverNowMs())
+  const { bonus, doubled } = queuedScore
   const score = stateQuery.data
     ? queuedScore
     : { home: match.homeScore + queuedScore.home, away: match.awayScore + queuedScore.away }
@@ -181,7 +185,8 @@ export default function MatchScreen() {
     const player = event.playerId ? playerName(event.playerId) : ''
     const assist = event.relatedPlayerId ? `ассист: ${playerName(event.relatedPlayerId)}` : ''
 
-    return [eventLabel(event), team, player, assist].filter(Boolean).join(' · ')
+    const label = doubled.has(event.id) ? `${eventLabel(event)} ×2` : eventLabel(event)
+    return [label, team, player, assist].filter(Boolean).join(' · ')
   }
 
   const opponentOf = (teamId: string) => (teamId === match.homeTeamId ? match.awayTeamId : match.homeTeamId)
@@ -190,11 +195,14 @@ export default function MatchScreen() {
     setSheet(null)
 
     if (choice === 'OwnGoal' || choice === 'PenaltyMissed') {
-      void events.enqueue({ type: choice, teamId, playerId })
+      void events.enqueue({ type: choice, teamId, playerId }, goalTimestamp.current)
       return
     }
 
-    void events.enqueue({ type: 'Goal', teamId, playerId, relatedPlayerId: assistId, goalKind: choice })
+    void events.enqueue(
+      { type: 'Goal', teamId, playerId, relatedPlayerId: assistId, goalKind: choice },
+      goalTimestamp.current,
+    )
   }
 
   const teamOptions = (onSelect: (teamId: string) => void) => [
@@ -220,6 +228,21 @@ export default function MatchScreen() {
           })),
         }
       }
+      case 'bonus-team':
+        return {
+          title: 'Бонусный мяч',
+          message: 'Кто взял мяч? Голы обеих команд идут за два до гола выбранной команды, конца тайма или истечения 3 минут.',
+          options: teamOptions(async (teamId) => {
+            setSheet(null)
+            if (bonusPending.current || bonus || match.status !== 'InProgress') return
+            bonusPending.current = true
+            try {
+              await events.enqueue({ type: 'BonusBallStarted', teamId })
+            } finally {
+              bonusPending.current = false
+            }
+          }),
+        }
       case 'goal-kind':
         return {
           title: 'Гол',
@@ -231,16 +254,6 @@ export default function MatchScreen() {
               description: 'Без ассистента',
               onPress: () => setSheet({ kind: 'goal-team', choice: 'Penalty' }),
             },
-            // Бонусный мяч есть не во всех лигах: включается в правилах этапа.
-            ...(match.bonusGoalEnabled
-              ? [
-                  {
-                    label: 'Бонусный мяч',
-                    description: 'Идёт в счёт за два гола, автору и ассистенту тоже за два',
-                    onPress: () => setSheet({ kind: 'goal-team', choice: 'Bonus' }),
-                  },
-                ]
-              : []),
             {
               label: 'Автогол',
               description: 'Засчитывается сопернику игрока',
@@ -543,6 +556,16 @@ export default function MatchScreen() {
             <Text style={styles.clockHint}>{clockHint(match.status)}</Text>
           </View>
 
+          {bonus ? (
+            <View style={styles.bonusRow}>
+              <View style={styles.bonusTeam}>
+                <Text style={styles.bonusLabel}>Бонусный мяч ×2</Text>
+                <Text style={styles.eventTitle} numberOfLines={2}>{teamLabel(bonus.teamId)}</Text>
+              </View>
+              <Text style={styles.bonusTime}>{formatClock(bonus.seconds * 1000)}</Text>
+            </View>
+          ) : null}
+
           {canEndPeriod(match) ? (
             <Button
               title={`Закончить ${match.currentPeriod}-й тайм`}
@@ -613,11 +636,15 @@ export default function MatchScreen() {
 
           <View style={styles.actionRow}>
             <Button
-              title="Гол"
+              title={bonus ? 'Гол ×2' : 'Гол'}
               compact
               style={styles.actionButton}
               disabled={eventsLocked || notStarted}
-              onPress={() => setSheet({ kind: 'goal-kind' })}
+              onPress={() => {
+                // На последних секундах выбор автора и ассистента может занять дольше остатка бонуса.
+                goalTimestamp.current = new Date().toISOString()
+                setSheet({ kind: 'goal-kind' })
+              }}
             />
             <Button
               title="Карточка"
@@ -628,6 +655,17 @@ export default function MatchScreen() {
               onPress={() => setSheet({ kind: 'card-team' })}
             />
           </View>
+
+          {match.bonusGoalEnabled && !bonus && !eventsLocked ? (
+            <Button
+              title="Бонусный мяч"
+              compact
+              variant="secondary"
+              style={styles.bonusButton}
+              disabled={match.status !== 'InProgress'}
+              onPress={() => setSheet({ kind: 'bonus-team' })}
+            />
+          ) : null}
 
           {notStarted ? (
             <MutedText>Сначала начните матч — до стартового свистка сервер голы и карточки не примет.</MutedText>
@@ -753,6 +791,21 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontVariant: ['tabular-nums'],
   },
+  bonusButton: {
+    backgroundColor: colors.warningSurface,
+    borderColor: colors.warning,
+  },
+  bonusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.warningSurface,
+    borderRadius: radius.md,
+    padding: spacing(3),
+    gap: spacing(3),
+  },
+  bonusTeam: { flex: 1 },
+  bonusLabel: { fontSize: fontSize.body, fontWeight: '700', color: colors.warning },
+  bonusTime: { fontSize: fontSize.big, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   clockBox: {
     alignItems: 'center',
     gap: spacing(1),

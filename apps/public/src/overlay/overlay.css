@@ -236,6 +236,113 @@ body {
   background: var(--accent);
 }
 
+.bug-bonus:not([hidden]) {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.65rem;
+  margin-top: 0.2rem;
+  border-radius: 0.55rem;
+  overflow: hidden;
+  background: var(--panel-2) var(--gloss);
+  color: var(--ink);
+  white-space: nowrap;
+  box-shadow: 0 0.25rem 0.7rem rgb(0 0 0 / 24%);
+}
+
+.bug-bonus b {
+  margin-left: 0.5rem;
+  padding: 0.03rem 0.3rem;
+  border-radius: 0.26rem;
+  background: var(--red);
+  color: white;
+  font-size: 1.05rem;
+}
+
+.bug-bonus small {
+  display: none;
+}
+
+.bug-bonus strong {
+  display: block;
+  max-width: 13rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 1.24rem;
+}
+
+.bug-bonus time {
+  width: 5.6rem;
+  line-height: 2.25rem;
+  background: var(--red);
+  color: white;
+  font-size: 1.45rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Слева — полная подпись над названием команды. */
+.bug-bonus[data-layout='label'] {
+  gap: 0.8rem;
+  padding-right: 0.8rem;
+}
+
+.bug-bonus[data-layout='label'] b {
+  margin: 0;
+  width: 3.2rem;
+  line-height: 3.2rem;
+  text-align: center;
+  border-radius: 0;
+  font-size: 1.65rem;
+}
+
+.bug-bonus[data-layout='label'] small {
+  display: block;
+  color: var(--ink-dim);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bug-bonus[data-layout='label'] time {
+  width: auto;
+  padding-left: 0.8rem;
+  border-left: 1px solid var(--ink-dim);
+  background: none;
+  color: inherit;
+  font-size: 1.65rem;
+  line-height: 1.4;
+}
+
+/* По центру — единая красная плашка. */
+.bug-bonus[data-layout='pill'] {
+  align-self: center;
+  border-radius: 2rem;
+  background: var(--red);
+  color: white;
+  padding: 0.25rem 0.95rem 0.25rem 0.25rem;
+}
+
+.bug-bonus[data-layout='pill'] b {
+  margin: 0;
+  padding: 0;
+  width: 1.8rem;
+  line-height: 1.8rem;
+  border-radius: 50%;
+  text-align: center;
+  background: white;
+  color: var(--red);
+}
+
+.bug-bonus[data-layout='pill'] time {
+  width: auto;
+  line-height: 1.1;
+  border-left: 1px solid rgb(255 255 255 / 55%);
+  padding-left: 0.65rem;
+  font-size: 1.3rem;
+}
+
 /* ---------- Статистика под табло ---------- */
 
 .bug-stats {
@@ -251,6 +358,11 @@ body {
     opacity 0.4s var(--ease-in),
     transform 0.45s var(--ease-in),
     visibility 0s linear 0.45s;
+}
+
+/* Пока виден таймер, статистика появляется снизу, не перекрывая его. */
+.bug-bonus:not([hidden]) + .bug-stats:not(.is-in) {
+  transform: translateY(0.65rem);
 }
 
 .bug-stats.is-in {
@@ -606,8 +718,8 @@ body {
 }
 
 .l3-ball-mark--bonus {
-  background: #75d49a;
-  color: #102620;
+  background: var(--red);
+  color: white;
 }
 
 .l3-card {

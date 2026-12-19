@@ -98,7 +98,7 @@ function buildProtocol(match: PublicMatch, events: PublicEvent[]): (PeriodRow | 
       // Автогол засчитывается сопернику команды игрока.
       const scoringSide = event.type === 'OwnGoal' ? (side === 'home' ? 'away' : 'home') : side
       // Бонусный мяч идёт в счёт за два.
-      const weight = event.type === 'Goal' && event.goalKind === 'Bonus' ? 2 : 1
+      const weight = event.scoreValue ?? (event.goalKind === 'Bonus' ? 2 : 1)
 
       if (scoringSide === 'home') {
         home += weight
@@ -144,7 +144,7 @@ function EventLine({ row }: { row: EventRow }) {
   // Как на флешскоре: «(пенальти)», «(автогол)»; у бонусного мяча — ещё и ассистент.
   const notes: ReactNode[] = []
   if (event.type === 'OwnGoal') notes.push('автогол')
-  // Бонусный мяч в тексте не подписываем — его видно по метке «×2» на мяче.
+  if (event.scoreValue === 2 && event.goalKind !== 'Bonus') notes.push('×2')
   if (event.type === 'Goal' && event.goalKind === 'Penalty') notes.push('пенальти')
   if (event.type === 'PenaltyMissed') notes.push('незабитый пенальти')
   if ((event.type === 'Goal' || event.type === 'Substitution') && related) {

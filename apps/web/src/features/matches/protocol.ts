@@ -175,6 +175,7 @@ export const eventTypeLabels: Record<ProtocolEventType, string> = {
   Substitution: 'Замена',
   GoalkeeperAssigned: 'Вратарь на матч',
   PenaltyMissed: 'Пенальти не забит',
+  BonusBallStarted: 'Бонусный мяч',
   EventVoided: 'Отмена события',
   MatchStarted: 'Начало матча',
   MatchPaused: 'Пауза',
@@ -188,8 +189,10 @@ export const eventTypeLabels: Record<ProtocolEventType, string> = {
   Corner: 'Угловой',
 }
 
-export const eventLabel = (event: ProtocolEvent) =>
-  event.type === 'Goal' && event.goalKind ? goalKindLabels[event.goalKind] : eventTypeLabels[event.type]
+export function eventLabel(event: ProtocolEvent) {
+  const label = event.type === 'Goal' && event.goalKind ? goalKindLabels[event.goalKind] : eventTypeLabels[event.type]
+  return event.scoreValue === 2 ? `${label} ×2` : label
+}
 
 /** События, которые организатор может добавить в протокол. */
 export type ProtocolChoice =
