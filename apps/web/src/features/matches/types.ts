@@ -34,6 +34,7 @@ export type ProtocolEventType =
   | 'Substitution'
   | 'GoalkeeperAssigned'
   | 'PenaltyMissed'
+  | 'BonusBallStarted'
   | 'EventVoided'
   | 'MatchStarted'
   | 'MatchPaused'
@@ -66,6 +67,7 @@ export interface ProtocolEvent {
   reviewNote: string | null
   sequenceNumber: number
   isVoided: boolean
+  scoreValue?: number | null
   goalKind: GoalKind | null
 }
 

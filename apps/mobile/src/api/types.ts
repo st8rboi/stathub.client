@@ -78,6 +78,7 @@ export type MatchEventType =
   // Нереализованный пенальти: на счёт не влияет, нужен для статистики пенальти.
   | 'GoalkeeperAssigned'
   | 'PenaltyMissed'
+  | 'BonusBallStarted'
 
 /** Вид гола (только у `Goal`): с игры, с пенальти (без ассистента), бонусный (идёт в счёт за два). */
 export type GoalKind = 'Regular' | 'Penalty' | 'Bonus'

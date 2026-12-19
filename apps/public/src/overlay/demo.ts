@@ -2,6 +2,7 @@
  * Демо оверлея без сервера: /overlay.html?demo — идёт первый тайм с 04:50, каждые 12 секунд новое
  * событие (гол, жёлтая, красная, автогол), на 05:00 выезжает плашка статистики.
  * Удобно выставить положение оверлея в приложении трансляции.
+ * ?demo&bonus — бонус у гостей, гол хозяев не останавливает отсчёт, гол гостей завершает его.
  * ?demo&break — перерыв после первого тайма с окном статистики.
  * ?demo&pre — матч ещё не начат (превью снизу), через 10 секунд судья начинает его и выезжает табло.
  * ?demo&bg — с подложкой-газоном, для скриншотов. Грузится отдельным чанком только в демо.
@@ -64,6 +65,8 @@ export function createDemoSource(withBackground: boolean, halftime: boolean, pre
       : nowMs - (4 * 60 + 50) * 1000
   let started = !preMatch
   const events: PublicEvent[] = []
+  const withBonus = !halftime && !preMatch && new URLSearchParams(location.search).has('bonus')
+  const expiresAtUtc = new Date(nowMs + 180_000).toISOString()
   let listener: (() => void) | null = null
   let step = 0
 
@@ -75,7 +78,7 @@ export function createDemoSource(withBackground: boolean, halftime: boolean, pre
       // Автогол засчитывается сопернику команды игрока.
       const homeScores = (event.teamId === HOME.id) === (event.type === 'Goal')
       // Бонусный мяч идёт в счёт за два.
-      const weight = event.goalKind === 'Bonus' ? 2 : 1
+      const weight = event.scoreValue ?? (event.goalKind === 'Bonus' ? 2 : 1)
       if (homeScores) homeScore += weight
       else awayScore += weight
     }
@@ -109,6 +112,7 @@ export function createDemoSource(withBackground: boolean, halftime: boolean, pre
         divisionName: null,
       },
       events: [...events],
+      bonusBall: withBonus && step < 2 ? { teamId: AWAY.id, expiresAtUtc } : null,
       // Статистика растёт с каждым событием демо.
       statistics: {
         home: {
@@ -139,6 +143,7 @@ export function createDemoSource(withBackground: boolean, halftime: boolean, pre
       teamName: item.team.name,
       playerName: item.player,
       goalKind: item.goalKind ?? null,
+      scoreValue: withBonus && step <= 2 ? 2 : undefined,
       playerPhotoUrl: item.withPhoto ? photo(item.team.shirt) : null,
       occurredAtUtc: new Date().toISOString(),
       isVoided: false,

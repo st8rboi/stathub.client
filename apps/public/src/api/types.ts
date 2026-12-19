@@ -164,6 +164,7 @@ export type PublicEvent = {
   relatedPlayerId?: string | null
   /** Вид гола — только у Goal; null у старых событий (обычный гол). */
   goalKind?: GoalKind | null
+  scoreValue?: number | null
 }
 
 export type GoalKind = 'Regular' | 'Penalty' | 'Bonus'
@@ -185,6 +186,7 @@ export type PublicMatchStatistics = {
 export type PublicMatchPage = {
   match: PublicMatch
   events: PublicEvent[]
+  bonusBall?: { teamId: string; expiresAtUtc: string } | null
   /** null — статистику по матчу не вели; вкладку «Статистика» тогда не показываем. */
   statistics?: PublicMatchStatistics | null
 }

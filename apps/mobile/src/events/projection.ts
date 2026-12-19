@@ -1,5 +1,7 @@
 import type { GoalKind, Match, MatchEvent, MatchEventType, NewMatchEvent } from '../api/types'
 
+const BONUS_DURATION_SECONDS = 3 * 60
+
 export const eventTypeLabels: Record<MatchEventType, string> = {
   Goal: 'Гол',
   OwnGoal: 'Автогол',
@@ -19,6 +21,7 @@ export const eventTypeLabels: Record<MatchEventType, string> = {
   Corner: 'Угловой',
   GoalkeeperAssigned: 'Вратарь на матч',
   PenaltyMissed: 'Незабитый пенальти',
+  BonusBallStarted: 'Бонусный мяч',
 }
 
 export const goalKindLabels: Record<GoalKind, string> = {
@@ -156,7 +159,7 @@ export function createEventId(): string {
 }
 
 /** Локальное представление ещё не отправленного события — для оптимистичного UI. */
-export function toLocalEvent(event: NewMatchEvent, matchId: string): MatchEvent {
+export function toLocalEvent(event: NewMatchEvent, matchId: string, clockOffsetMs = 0): MatchEvent {
   return {
     id: event.id,
     matchId,
@@ -168,7 +171,7 @@ export function toLocalEvent(event: NewMatchEvent, matchId: string): MatchEvent 
     reason: event.reason ?? null,
     goalKind: event.goalKind ?? null,
     clientTimestampUtc: event.clientTimestampUtc,
-    occurredAtUtc: event.clientTimestampUtc,
+    occurredAtUtc: new Date(Date.parse(event.clientTimestampUtc) + clockOffsetMs).toISOString(),
     reviewNote: null,
     sequenceNumber: event.sequenceNumber,
     createdAtUtc: new Date().toISOString(),
@@ -181,11 +184,12 @@ export function mergeEvents(
   serverEvents: MatchEvent[],
   pending: NewMatchEvent[],
   matchId: string,
+  clockOffsetMs = 0,
 ): MatchEvent[] {
   // Сервер уже принял событие, а очередь ещё не обновилась: показываем его один раз.
   const serverIds = new Set(serverEvents.map((event) => event.id))
   const local = pending.filter((event) => !serverIds.has(event.id))
-  const all = [...serverEvents, ...local.map((event) => toLocalEvent(event, matchId))]
+  const all = [...serverEvents, ...local.map((event) => toLocalEvent(event, matchId, clockOffsetMs))]
 
   const voidedEventIds = new Set(
     all
@@ -195,33 +199,69 @@ export function mergeEvents(
 
   return all
     .map((event) => ({ ...event, isVoided: voidedEventIds.has(event.id) }))
-    .sort((left, right) => left.sequenceNumber - right.sequenceNumber)
+    .sort((left, right) =>
+      left.sequenceNumber - right.sequenceNumber || Date.parse(left.clientTimestampUtc) - Date.parse(right.clientTimestampUtc),
+    )
 }
 
 /**
  * Счёт — проекция протокола. Считаем на клиенте по тем же правилам, что и сервер,
  * чтобы только что отмеченный гол был виден сразу, до синхронизации.
  */
-export function computeScore(match: Match, events: MatchEvent[]): { home: number; away: number } {
-  const voidedEventIds = new Set(
-    events
-      .filter((event) => event.type === 'EventVoided' && event.targetEventId)
-      .map((event) => event.targetEventId as string),
-  )
-
+export function computeScore(match: Match, events: MatchEvent[], nowMs: number) {
   let home = 0
   let away = 0
+  let owner: string | null = null
+  let expiresMs = 0
+  let pausedMs: number | null = null
+  const doubled = new Set<string>()
 
+  // mergeEvents уже упорядочил протокол и применил отмены, в том числе из очереди.
   for (const event of events) {
-    if (voidedEventIds.has(event.id)) continue
+    if (event.isVoided) continue
+    const at = Date.parse(event.occurredAtUtc)
 
-    if (event.type === 'Goal' && event.teamId === match.homeTeamId) home += goalValue(event.goalKind)
-    else if (event.type === 'Goal' && event.teamId === match.awayTeamId) away += goalValue(event.goalKind)
-    else if (event.type === 'OwnGoal' && event.teamId === match.homeTeamId) away += 1
-    else if (event.type === 'OwnGoal' && event.teamId === match.awayTeamId) home += 1
+    switch (event.type) {
+      case 'PeriodEnded':
+      case 'PeriodStarted':
+      case 'MatchFinished':
+        owner = null
+        pausedMs = null
+        break
+      case 'MatchPaused':
+        pausedMs ??= at
+        break
+      case 'MatchResumed':
+        if (pausedMs !== null && pausedMs < expiresMs) expiresMs += Math.max(0, at - pausedMs)
+        pausedMs = null
+        break
+      case 'BonusBallStarted':
+        if (!owner || (pausedMs ?? at) >= expiresMs) {
+          owner = event.teamId
+          expiresMs = at + BONUS_DURATION_SECONDS * 1000
+        }
+        break
+      case 'Goal':
+      case 'OwnGoal': {
+        if (event.teamId !== match.homeTeamId && event.teamId !== match.awayTeamId) break
+        const homeScores = event.type === 'Goal' ? event.teamId === match.homeTeamId : event.teamId === match.awayTeamId
+        const active = owner !== null && (pausedMs ?? at) < expiresMs
+        const value = active ? 2 : goalValue(event.goalKind)
+        if (value === 2) doubled.add(event.id)
+        if (homeScores) home += value
+        else away += value
+        const scoringTeam = homeScores ? match.homeTeamId : match.awayTeamId
+        if (active && scoringTeam === owner) owner = null
+        break
+      }
+    }
   }
 
-  return { home, away }
+  const remainingMs = expiresMs - (match.pausedAtUtc ? Date.parse(match.pausedAtUtc) : nowMs)
+  const bonus = owner && remainingMs > 0 && (match.status === 'InProgress' || match.status === 'Pause')
+    ? { teamId: owner, seconds: Math.min(BONUS_DURATION_SECONDS, Math.ceil(remainingMs / 1000)) }
+    : null
+  return { home, away, doubled, bonus }
 }
 
 export function formatEventTime(iso: string): string {
