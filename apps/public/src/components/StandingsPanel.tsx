@@ -89,7 +89,7 @@ export function StandingsPanel({ leagues }: { leagues: PublicLeague[] }) {
       {isEmpty ? (
         <p className="muted side-panel-empty">Таблица появится после первых сыгранных матчей.</p>
       ) : (
-        <StandingsTable rows={stage.data?.standings ?? []} groups={stage.data?.standingsGroups} compact />
+        <StandingsTable stageId={stageId} rows={stage.data?.standings ?? []} groups={stage.data?.standingsGroups} compact />
       )}
     </div>
   )

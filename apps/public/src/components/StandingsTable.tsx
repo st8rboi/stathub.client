@@ -3,6 +3,7 @@ import type { StandingsGroup, StandingsRow } from '@/api/types'
 import { TeamLink } from '@/components/TeamLink'
 
 type Props = {
+  stageId: string
   rows: StandingsRow[]
   /** Таблицы групп: если этап групповой, показываем их вместо общей таблицы. */
   groups?: StandingsGroup[]
@@ -59,7 +60,7 @@ function LiveScore({ row }: { row: StandingsRow }) {
  * Live: идущие матчи уже учтены с текущим счётом, строки играющих команд подсвечены по исходу
  * (выигрывает — зелёный, ничья — жёлтый, проигрывает — красный).
  */
-export function StandingsTable({ rows, groups = [], highlightTeamId, highlightTeamIds = [], compact = false }: Props) {
+export function StandingsTable({ stageId, rows, groups = [], highlightTeamId, highlightTeamIds = [], compact = false }: Props) {
   const highlighted = highlightTeamId ? [highlightTeamId, ...highlightTeamIds] : highlightTeamIds
 
   if (rows.length === 0 && groups.length === 0) {
@@ -107,7 +108,7 @@ export function StandingsTable({ rows, groups = [], highlightTeamId, highlightTe
                       </td>
                       <td className="col-team">
                         <div className="standings-team-cell">
-                          <TeamLink teamId={row.teamId} name={row.teamName} logoUrl={row.teamLogoUrl} />
+                          <TeamLink teamId={row.teamId} stageId={stageId} name={row.teamName} logoUrl={row.teamLogoUrl} />
                           <LiveScore row={row} />
                         </div>
                       </td>

@@ -1,6 +1,6 @@
 import { useState, type SubmitEvent } from 'react'
 import { ErrorText } from '@/shared/ui/ErrorText'
-import type { ProtocolChoice } from '../protocol'
+import { choiceToEvent, eventTypeLabels, isStatistic, type ProtocolChoice } from '../protocol'
 
 const choiceLabels: Record<ProtocolChoice, string> = {
   Goal: 'Гол с игры',
@@ -12,6 +12,10 @@ const choiceLabels: Record<ProtocolChoice, string> = {
   RedCard: 'Красная карточка',
   Substitution: 'Замена',
   GoalkeeperAssigned: 'Вратарь на матч',
+  Shot: eventTypeLabels.Shot,
+  ShotOnTarget: eventTypeLabels.ShotOnTarget,
+  Foul: eventTypeLabels.Foul,
+  Corner: eventTypeLabels.Corner,
 }
 
 export interface ProtocolEventValues {
@@ -20,6 +24,7 @@ export interface ProtocolEventValues {
   playerId: string
   /** Ассистент гола или выходящий на замену. */
   relatedPlayerId: string
+  expectedGoals: number | null
   period: number
   minute: number
   comment: string
@@ -39,6 +44,7 @@ interface ProtocolEventFormProps {
   periods: number
   bonusGoalEnabled: boolean
   initial: ProtocolEventValues
+  editing: boolean
   pending: boolean
   error: unknown
   /** Отказ сервера по самому событию (например, нарушено правило протокола). */
@@ -54,6 +60,7 @@ export function ProtocolEventForm({
   periods,
   bonusGoalEnabled,
   initial,
+  editing,
   pending,
   error,
   rejection,
@@ -64,14 +71,21 @@ export function ProtocolEventForm({
   const [formError, setFormError] = useState<string | null>(null)
 
   const isGoalkeeper = values.choice === 'GoalkeeperAssigned'
+  const unchanged = editing && (Object.keys(initial) as (keyof ProtocolEventValues)[]).every(
+    (field) => values[field] === initial[field],
+  )
+  const isShot = values.choice === 'Shot' || values.choice === 'ShotOnTarget'
+  const hasTime = !isGoalkeeper && periods > 0
   const hasSecondPlayer = values.choice === 'Goal' || values.choice === 'BonusGoal' || values.choice === 'Substitution'
   const roster = values.teamId ? rosterOf(values.teamId) : []
-  const choices = (Object.keys(choiceLabels) as ProtocolChoice[]).filter(
-    (choice) => choice === 'GoalkeeperAssigned' || (periods > 0 && (choice !== 'BonusGoal' || bonusGoalEnabled)),
-  )
+  const choices = (Object.keys(choiceLabels) as ProtocolChoice[]).filter((choice) => {
+    if (isStatistic(choiceToEvent[choice].type)) return editing
+    return choice === 'GoalkeeperAssigned' || (periods > 0 && (choice !== 'BonusGoal' || bonusGoalEnabled))
+  })
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (pending || unchanged) return
 
     if (!values.teamId) {
       setFormError('Выберите команду.')
@@ -81,13 +95,17 @@ export function ProtocolEventForm({
       setFormError(values.choice === 'Substitution' ? 'Игрок не может заменить сам себя.' : 'Ассистент не может быть автором гола.')
       return
     }
-    if (!isGoalkeeper && (!Number.isInteger(values.minute) || values.minute < 1 || values.minute > 300)) {
+    if (hasTime && (!Number.isInteger(values.minute) || values.minute < 1 || values.minute > 300)) {
       setFormError('Минута — целое число от 1.')
       return
     }
 
     setFormError(null)
-    onSubmit({ ...values, relatedPlayerId: hasSecondPlayer ? values.relatedPlayerId : '' })
+    onSubmit({
+      ...values,
+      relatedPlayerId: hasSecondPlayer ? values.relatedPlayerId : '',
+      expectedGoals: isShot ? values.expectedGoals : null,
+    })
   }
 
   const playerSelect = (field: 'playerId' | 'relatedPlayerId', label: string, emptyLabel: string, required = false) => (
@@ -115,7 +133,12 @@ export function ProtocolEventForm({
         Событие
         <select
           value={values.choice}
-          onChange={(event) => setValues({ ...values, choice: event.target.value as ProtocolChoice })}
+          onChange={(event) => {
+            const choice = event.target.value as ProtocolChoice
+            const keepAssistant = (values.choice === 'Goal' || values.choice === 'BonusGoal') &&
+              (choice === 'Goal' || choice === 'BonusGoal')
+            setValues({ ...values, choice, relatedPlayerId: keepAssistant ? values.relatedPlayerId : '' })
+          }}
         >
           {choices.map((choice) => (
             <option key={choice} value={choice}>
@@ -152,7 +175,22 @@ export function ProtocolEventForm({
       {hasSecondPlayer &&
         playerSelect('relatedPlayerId', values.choice === 'Substitution' ? 'Выходит' : 'Ассистент', 'Нет')}
 
-      {!isGoalkeeper && (
+      {isShot && (
+        <label>
+          Опасность удара (xG)
+          <input
+            type="number"
+            min={0.01}
+            max={1}
+            step={0.01}
+            required
+            value={values.expectedGoals ?? ''}
+            onChange={(event) => setValues({ ...values, expectedGoals: event.target.value ? event.target.valueAsNumber : null })}
+          />
+        </label>
+      )}
+
+      {hasTime && (
         <div className="swap-row">
           <label>
             Тайм
@@ -189,7 +227,8 @@ export function ProtocolEventForm({
       </label>
 
       <p className="hint">
-        {!isGoalkeeper && 'Минута отсчитывается от начала тайма без пауз — так же, как в протоколе судьи. '}
+        {editing && 'Исходное событие останется в протоколе с отметкой «Отменено». '}
+        {hasTime && 'Минута отсчитывается от начала тайма без пауз — так же, как в протоколе судьи. '}
         Игрок не из состава будет принят с пометкой «на разборе».
       </p>
 
@@ -198,8 +237,8 @@ export function ProtocolEventForm({
       <ErrorText error={error} />
 
       <div className="actions">
-        <button type="submit" disabled={pending}>
-          Добавить в протокол
+        <button type="submit" disabled={pending || unchanged}>
+          {editing ? 'Сохранить изменения' : 'Добавить в протокол'}
         </button>
         <button type="button" className="ghost" onClick={onCancel}>
           Отмена

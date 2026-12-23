@@ -123,13 +123,14 @@ export default function TeamPage() {
   const { teamId = '' } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const stageParam = searchParams.get('stage') ?? ''
-  const team = useTeam(teamId, stageParam)
+  const tournamentParam = searchParams.get('tournament') ?? ''
+  const team = useTeam(teamId, stageParam, tournamentParam)
   const queryClient = useQueryClient()
   const shownStageId = team.data?.stage.id
 
   // Live-таблица выбранного этапа: пуш после каждого гола — сигнал «перечитай страницу команды».
   useRealtime({ stageId: shownStageId, enabled: !!shownStageId }, () => {
-    void queryClient.invalidateQueries({ queryKey: publicKeys.team(teamId, stageParam) })
+    void queryClient.invalidateQueries({ queryKey: publicKeys.team(teamId, stageParam, tournamentParam) })
   })
 
   if (team.error) return <p className="notice">Не удалось загрузить команду: {team.error.message}</p>
@@ -169,9 +170,9 @@ export default function TeamPage() {
   const selectStage = (stageId: string) =>
     setSearchParams(
       (params) => {
-        // Первый (самый свежий) этап — состояние по умолчанию, его в адрес не пишем.
-        if (stageId === participations[0]?.stageId) params.delete('stage')
-        else params.set('stage', stageId)
+        // Явный выбор сохраняем и для самого свежего этапа: порядок участий может измениться.
+        params.delete('tournament')
+        params.set('stage', stageId)
         return params
       },
       { replace: true },
@@ -276,7 +277,7 @@ export default function TeamPage() {
               </h2>
             </div>
             <div className="competition competition--plain">
-              <StandingsTable rows={standings} groups={standingsGroups} highlightTeamId={info.id} />
+              <StandingsTable stageId={stage.id} rows={standings} groups={standingsGroups} highlightTeamId={info.id} />
             </div>
           </section>
         )}

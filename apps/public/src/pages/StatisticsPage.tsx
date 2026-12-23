@@ -307,6 +307,7 @@ export default function StatisticsPage() {
                               </PlayerLink>
                               <TeamLink
                                 teamId={row.teamId}
+                                tournamentId={tournamentId}
                                 name={row.teamName}
                                 hideLogo
                                 className="stats-team-inline"
@@ -315,7 +316,12 @@ export default function StatisticsPage() {
                           </div>
                         </td>
                         <td className="col-extra">
-                          <TeamLink teamId={row.teamId} name={row.teamName} logoUrl={row.teamLogoUrl} />
+                          <TeamLink
+                            teamId={row.teamId}
+                            tournamentId={tournamentId}
+                            name={row.teamName}
+                            logoUrl={row.teamLogoUrl}
+                          />
                         </td>
                         {columns.map((column, columnIndex) => (
                           <td key={column.label} className="num">

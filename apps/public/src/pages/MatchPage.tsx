@@ -321,7 +321,7 @@ export default function MatchPage() {
         </p>
 
         <div className="matchboard">
-          <Link to={teamPath(match.homeTeamId)} className="matchboard-team team-link">
+          <Link to={teamPath(match.homeTeamId, { stageId })} className="matchboard-team team-link">
             {match.homeTeamLogoUrl ? (
               <img src={match.homeTeamLogoUrl} alt="" className="team-logo team-logo--lg" />
             ) : (
@@ -344,7 +344,7 @@ export default function MatchPage() {
             )}
           </div>
 
-          <Link to={teamPath(match.awayTeamId)} className="matchboard-team matchboard-team--away team-link">
+          <Link to={teamPath(match.awayTeamId, { stageId })} className="matchboard-team matchboard-team--away team-link">
             {match.awayTeamLogoUrl ? (
               <img src={match.awayTeamLogoUrl} alt="" className="team-logo team-logo--lg" />
             ) : (

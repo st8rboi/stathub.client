@@ -40,6 +40,7 @@ export function MatchStandings({ match, stage, compact = false }: Props) {
         </Link>
       </div>
       <StandingsTable
+        stageId={match.stageId}
         rows={stage.standings}
         groups={groups}
         highlightTeamIds={[match.homeTeamId, match.awayTeamId]}

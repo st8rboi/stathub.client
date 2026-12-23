@@ -169,7 +169,7 @@ export default function StagePage() {
               </h2>
             </div>
             <div className="competition competition--plain">
-              <StandingsTable rows={standings} groups={standingsGroups} />
+              <StandingsTable stageId={info.id} rows={standings} groups={standingsGroups} />
             </div>
           </section>
         )}

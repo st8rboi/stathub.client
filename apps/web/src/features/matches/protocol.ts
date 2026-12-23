@@ -147,18 +147,22 @@ export function timeForMinute(events: ProtocolEvent[], period: number, minute: n
   const run = periodRuns(events)[period - 1]
   if (!run) return null
 
-  const target = (Math.max(1, minute) - 1) * 60_000 + 30_000
+  const minuteStart = (minute - 1) * 60_000
+  const target = minuteStart + 30_000
   let played = 0
 
   for (const segment of run.runs) {
-    const length = segment.to === null ? Number.POSITIVE_INFINITY : segment.to - segment.from
+    const length = Math.max(0, (segment.to ?? Date.now()) - segment.from)
     if (played + length >= target) return new Date(segment.from + (target - played))
     played += length
   }
 
-  // Часы остановлены раньше нужной минуты (матч закончен): ставим событие на последний отрезок.
+  // Последняя минута может быть неполной. Не переносим событие за перерыв или финальный свисток.
+  if (minuteStart > played) return null
   const last = run.runs.at(-1)
-  return new Date(last ? (last.to ?? last.from) + (target - played) : run.start)
+  if (!last) return new Date(run.start)
+  const end = last.to ?? Date.now()
+  return new Date(Math.max(last.from, end - Math.min(1, played - minuteStart)))
 }
 
 const goalKindLabels: Record<GoalKind, string> = {
@@ -194,7 +198,7 @@ export function eventLabel(event: ProtocolEvent) {
   return event.scoreValue === 2 ? `${label} ×2` : label
 }
 
-/** События, которые организатор может добавить в протокол. */
+/** События, доступные в форме протокола. */
 export type ProtocolChoice =
   | 'Goal'
   | 'PenaltyGoal'
@@ -205,6 +209,10 @@ export type ProtocolChoice =
   | 'RedCard'
   | 'Substitution'
   | 'GoalkeeperAssigned'
+  | 'Shot'
+  | 'ShotOnTarget'
+  | 'Foul'
+  | 'Corner'
 
 /** Тип события и вид гола на сервере для выбора в форме. */
 export const choiceToEvent: Record<ProtocolChoice, { type: ProtocolEventType; goalKind: GoalKind | null }> = {
@@ -217,4 +225,16 @@ export const choiceToEvent: Record<ProtocolChoice, { type: ProtocolEventType; go
   RedCard: { type: 'RedCard', goalKind: null },
   Substitution: { type: 'Substitution', goalKind: null },
   GoalkeeperAssigned: { type: 'GoalkeeperAssigned', goalKind: null },
+  Shot: { type: 'Shot', goalKind: null },
+  ShotOnTarget: { type: 'ShotOnTarget', goalKind: null },
+  Foul: { type: 'Foul', goalKind: null },
+  Corner: { type: 'Corner', goalKind: null },
+}
+
+export function eventChoice(event: ProtocolEvent): ProtocolChoice | undefined {
+  const kind = event.type === 'Goal' ? event.goalKind ?? 'Regular' : null
+  return (Object.keys(choiceToEvent) as ProtocolChoice[]).find((choice) => {
+    const { type, goalKind } = choiceToEvent[choice]
+    return type === event.type && goalKind === kind
+  })
 }

@@ -12,22 +12,24 @@ import { Badge, Card, EmptyState, Loading, PageHeader } from '@/shared/ui/layout
 import { Menu, MenuButton } from '@/shared/ui/Menu'
 import { Modal } from '@/shared/ui/Modal'
 import { ProtocolEventForm, type ProtocolEventValues, type RosterOption } from '../components/ProtocolEventForm'
-import { useAppendProtocolEvents, useCancelMatch, useMatchState } from '../hooks'
+import { useCancelMatch, useMatchState, useSaveProtocolEvent } from '../hooks'
 import { matchStatusLabels, matchStatusTones } from '../labels'
 import {
   choiceToEvent,
   clockMarks,
   displayMinute,
+  eventChoice,
   eventLabel,
   isLifecycle,
   isStatistic,
   startedPeriods,
   timeForMinute,
+  type ProtocolChoice,
 } from '../protocol'
 import type { NewProtocolEvent, ProtocolEvent } from '../types'
 
 /**
- * Протокол матча для организатора: просмотр событий с пометками «на разборе», добавление
+ * Протокол матча для организатора: просмотр событий с пометками «на разборе», добавление, правка
  * и отмена событий — в том числе после финального свистка (исправление протокола), и отмена
  * матча, начатого по ошибке. Статус матча отсюда не меняется: его ведёт судья.
  */
@@ -37,7 +39,7 @@ export default function MatchProtocolPage() {
   const stagePath = `/leagues/${leagueId}/tournaments/${tournamentId}/stages/${stageId}`
 
   const state = useMatchState(matchId)
-  const append = useAppendProtocolEvents(stageId, matchId)
+  const save = useSaveProtocolEvent(stageId, matchId)
   const cancel = useCancelMatch(stageId)
 
   const match = state.data?.match
@@ -58,8 +60,8 @@ export default function MatchProtocolPage() {
     ]),
   ])
 
-  const [adding, setAdding] = useState(false)
-  const [formSeq, setFormSeq] = useState(0)
+  const [editor, setEditor] = useState<{ original?: ProtocolEvent; initial: ProtocolEventValues } | null>(null)
+  const original = editor?.original
   const [rejection, setRejection] = useState<string | null>(null)
   const [showStatistics, setShowStatistics] = useState(false)
 
@@ -73,20 +75,26 @@ export default function MatchProtocolPage() {
 
   const rosterOf = (teamId: string): RosterOption[] => {
     const roster = teamId === match.homeTeamId ? homeRoster.data : awayRoster.data
-    return (roster?.registrations ?? [])
-      .map((registration) => ({
-        id: registration.playerId,
-        name: playerName(registration.playerId),
-        inactive: registration.status !== 'Active',
-      }))
-      .sort((a, b) => Number(a.inactive) - Number(b.inactive) || a.name.localeCompare(b.name, 'ru'))
+    const options = (roster?.registrations ?? []).map((registration) => ({
+      id: registration.playerId,
+      name: playerName(registration.playerId),
+      inactive: registration.status !== 'Active',
+    }))
+    // У события «на разборе» игрока может не быть даже в истории заявок.
+    if (original?.teamId === teamId) {
+      for (const id of [original.playerId, original.relatedPlayerId]) {
+        if (id && !options.some((option) => option.id === id)) options.push({ id, name: playerName(id), inactive: true })
+      }
+    }
+    return options.sort((a, b) => Number(a.inactive) - Number(b.inactive) || a.name.localeCompare(b.name, 'ru'))
   }
 
   const marks = clockMarks(events)
   const periods = startedPeriods(events)
   const isCancelled = match.status === 'Cancelled'
   const isFinished = match.status === 'Finished'
-  const canVoid = !isCancelled
+  const stale = original && events.some((event) => event.id === original.id && event.isVoided)
+  const blockedReason = isCancelled ? 'Матч отменён.' : stale ? 'Событие уже отменено или исправлено.' : null
 
   const visible = events.filter(
     (event) => event.type !== 'EventVoided' && (showStatistics || !isStatistic(event.type)),
@@ -94,42 +102,59 @@ export default function MatchProtocolPage() {
   const statisticsCount = events.filter((event) => isStatistic(event.type)).length
   const nextSequence = () => Math.max(0, ...events.map((event) => event.sequenceNumber)) + 1
 
-  const send = (event: Omit<NewProtocolEvent, 'id' | 'sequenceNumber'>, onAccepted?: () => void) => {
-    const id = createEventId()
+  const send = (input: Omit<NewProtocolEvent, 'id' | 'sequenceNumber'>, originalId?: string) => {
+    const event = { ...input, id: createEventId(), sequenceNumber: nextSequence() }
     setRejection(null)
-    append.mutate([{ ...event, id, sequenceNumber: nextSequence() }], {
+    save.mutate({ event, originalId }, {
       onSuccess: (result) => {
-        const rejected = result.rejectedEvents.find((item) => item.eventId === id)
-        if (rejected) setRejection(rejected.reason)
-        else onAccepted?.()
+        if (result.rejection) setRejection(result.rejection)
+        else {
+          setEditor(null)
+          if (isStatistic(event.type)) setShowStatistics(true)
+        }
       },
     })
   }
 
-  const openAdd = () => {
-    append.reset()
+  const openEditor = (event?: ProtocolEvent, choice?: ProtocolChoice) => {
+    save.reset()
     setRejection(null)
-    setFormSeq((value) => value + 1)
-    setAdding(true)
+    const mark = event ? marks.get(event.id) : [...marks.values()].at(-1)
+    setEditor({
+      original: event,
+      initial: {
+        choice: choice ?? (periods > 0 ? 'Goal' : 'GoalkeeperAssigned'),
+        teamId: event?.teamId ?? '',
+        playerId: event?.playerId ?? '',
+        relatedPlayerId: event?.relatedPlayerId ?? '',
+        expectedGoals: event?.expectedGoals ?? null,
+        period: mark?.period ?? Math.max(1, Math.min(periods, match.currentPeriod || 1)),
+        minute: mark ? displayMinute(mark) : 1,
+        comment: event?.reason ?? '',
+      },
+    })
   }
 
-  const lastMark = [...marks.values()].at(-1)
-  const initial: ProtocolEventValues = {
-    choice: periods > 0 ? 'Goal' : 'GoalkeeperAssigned',
-    teamId: '',
-    playerId: '',
-    relatedPlayerId: '',
-    period: Math.max(1, Math.min(periods, match.currentPeriod || 1)),
-    minute: lastMark ? displayMinute(lastMark) : 1,
-    comment: '',
+  const closeEditor = () => {
+    if (save.isPending) return
+    save.reset()
+    setRejection(null)
+    setEditor(null)
   }
 
-  const submitAdd = (values: ProtocolEventValues) => {
+  const submitEvent = (values: ProtocolEventValues) => {
+    if (!editor || blockedReason || save.isPending) return
     const { type, goalKind } = choiceToEvent[values.choice]
-    const at = type === 'GoalkeeperAssigned' ? new Date() : timeForMinute(events, values.period, values.minute)
-    if (!at) {
-      setRejection('Этот тайм ещё не начинался.')
-      return
+    // При правке автора или комментария не сдвигаем событие к середине минуты.
+    let timestamp = original?.occurredAtUtc ?? original?.clientTimestampUtc
+    const timeChanged = values.period !== editor.initial.period || values.minute !== editor.initial.minute
+    if (type !== 'GoalkeeperAssigned' && periods > 0 && (!original || original.type === 'GoalkeeperAssigned' || timeChanged)) {
+      const at = timeForMinute(events, values.period, values.minute)
+      if (!at) {
+        setRejection('Выберите минуту в пределах сыгранного времени тайма.')
+        return
+      }
+      timestamp = at.toISOString()
     }
 
     send(
@@ -139,12 +164,12 @@ export default function MatchProtocolPage() {
         teamId: values.teamId,
         playerId: values.playerId || null,
         relatedPlayerId: values.relatedPlayerId || null,
+        expectedGoals: values.expectedGoals,
         targetEventId: null,
-        reason: values.comment.trim() || (isFinished ? 'Исправление протокола организатором' : null),
-        // Не в будущее: сервер всё равно обрезал бы время до текущего.
-        clientTimestampUtc: new Date(Math.min(at.getTime(), Date.now())).toISOString(),
+        reason: values.comment.trim() || (!original && isFinished ? 'Исправление протокола организатором' : null),
+        clientTimestampUtc: timestamp ?? new Date().toISOString(),
       },
-      () => setAdding(false),
+      original?.id,
     )
   }
 
@@ -207,7 +232,7 @@ export default function MatchProtocolPage() {
         }
         actions={
           <>
-            <button type="button" onClick={openAdd} disabled={isCancelled}>
+            <button type="button" onClick={() => openEditor()} disabled={isCancelled || save.isPending}>
               <Icon name="plus" size={18} />
               Событие
             </button>
@@ -222,8 +247,8 @@ export default function MatchProtocolPage() {
         }
       />
 
-      <ErrorText error={cancel.error ?? (adding ? null : append.error)} />
-      {!adding && rejection && <p className="error">Сервер не принял: {rejection}</p>}
+      <ErrorText error={cancel.error ?? (editor ? null : save.error)} />
+      {!editor && rejection && <p className="error">Сервер не принял: {rejection}</p>}
 
       {isFinished && (
         <p className="notice">
@@ -269,6 +294,7 @@ export default function MatchProtocolPage() {
             <tbody>
               {visible.map((event) => {
                 const lifecycle = isLifecycle(event.type)
+                const choice = eventChoice(event)
                 return (
                   <tr key={event.id} className={event.isVoided || lifecycle ? 'row-muted' : undefined}>
                     <td className="num">{minuteOf(event)}</td>
@@ -293,14 +319,19 @@ export default function MatchProtocolPage() {
                       )}
                     </td>
                     <td>
-                      {canVoid && !lifecycle && !event.isVoided && (
+                      {!isCancelled && !lifecycle && !event.isVoided && (
                         <Menu
                           triggerClassName="icon-button"
                           triggerLabel={`Действия с событием ${eventLabel(event)}`}
                           trigger={<Icon name="more" />}
                           align="end"
                         >
-                          <MenuButton danger disabled={append.isPending} onClick={() => askVoid(event)}>
+                          {choice && (
+                            <MenuButton disabled={save.isPending} onClick={() => openEditor(event, choice)}>
+                              Изменить событие
+                            </MenuButton>
+                          )}
+                          <MenuButton danger disabled={save.isPending} onClick={() => askVoid(event)}>
                             Отменить событие
                           </MenuButton>
                         </Menu>
@@ -314,23 +345,30 @@ export default function MatchProtocolPage() {
         </Card>
       )}
 
-      <Modal open={adding} onClose={() => setAdding(false)} title="Событие протокола" variant="drawer">
-        <ProtocolEventForm
-          key={formSeq}
-          teams={[
-            { id: match.homeTeamId, name: teamName(match.homeTeamId) },
-            { id: match.awayTeamId, name: teamName(match.awayTeamId) },
-          ]}
-          rosterOf={rosterOf}
-          periods={periods}
-          bonusGoalEnabled={match.bonusGoalEnabled}
-          initial={initial}
-          pending={append.isPending}
-          error={append.error}
-          rejection={rejection}
-          onSubmit={submitAdd}
-          onCancel={() => setAdding(false)}
-        />
+      <Modal
+        open={!!editor}
+        onClose={closeEditor}
+        title={original ? 'Изменить событие' : 'Событие протокола'}
+        variant="drawer"
+      >
+        {editor && (
+          <ProtocolEventForm
+            editing={!!original}
+            teams={[
+              { id: match.homeTeamId, name: teamName(match.homeTeamId) },
+              { id: match.awayTeamId, name: teamName(match.awayTeamId) },
+            ]}
+            rosterOf={rosterOf}
+            periods={periods}
+            bonusGoalEnabled={match.bonusGoalEnabled}
+            initial={editor.initial}
+            pending={save.isPending || !!blockedReason}
+            error={blockedReason ? null : save.error}
+            rejection={blockedReason ?? rejection}
+            onSubmit={submitEvent}
+            onCancel={closeEditor}
+          />
+        )}
       </Modal>
     </>
   )
