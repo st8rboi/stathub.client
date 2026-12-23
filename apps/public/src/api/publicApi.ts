@@ -44,9 +44,9 @@ export const publicApi = {
   match: (matchId: string) => request<PublicMatchPage>(`/public/matches/${matchId}`),
   /** Матч по короткому сквозному номеру — для ссылки на оверлей трансляции. */
   matchByNumber: (number: number) => request<PublicMatchPage>(`/public/matches/by-number/${number}`),
-  /** Страница команды; без stageId сервер выбирает самый свежий этап. */
-  team: (teamId: string, stageId?: string) =>
-    request<PublicTeamPage>(`/public/teams/${teamId}${query({ stageId })}`),
+  /** Без этапа сервер выбирает самое свежее участие в указанном турнире или среди всех турниров. */
+  team: (teamId: string, stageId?: string, tournamentId?: string) =>
+    request<PublicTeamPage>(`/public/teams/${teamId}${query({ stageId, tournamentId })}`),
   /** Профиль игрока: выступления в опубликованных лигах. */
   player: (playerId: string) => request<PublicPlayerPage>(`/public/players/${playerId}`),
   live: () => request<PublicMatch[]>('/public/live'),

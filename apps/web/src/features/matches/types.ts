@@ -68,6 +68,7 @@ export interface ProtocolEvent {
   sequenceNumber: number
   isVoided: boolean
   scoreValue?: number | null
+  expectedGoals: number | null
   goalKind: GoalKind | null
 }
 
@@ -96,6 +97,7 @@ export interface NewProtocolEvent {
   reason: string | null
   clientTimestampUtc: string
   sequenceNumber: number
+  expectedGoals?: number | null
   goalKind: GoalKind | null
 }
 

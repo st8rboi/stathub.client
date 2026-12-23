@@ -90,10 +90,20 @@ export const useMatchState = (matchId: string) =>
  * События от организатора (в том числе правка завершённого матча). Ответ сервера — новое
  * состояние: кладём его в кэш сразу; счёт в списке этапа тоже мог измениться.
  */
-export const useAppendProtocolEvents = (stageId: string, matchId: string) => {
+export const useSaveProtocolEvent = (stageId: string, matchId: string) => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (events: NewProtocolEvent[]) => matchesApi.appendEvents(matchId, events),
+    mutationFn: async ({ event, originalId }: { event: NewProtocolEvent; originalId?: string }) => {
+      if (originalId) {
+        const state = await matchesApi.editEvent(matchId, originalId, event)
+        return { state, rejection: null }
+      }
+      const result = await matchesApi.appendEvents(matchId, [event])
+      return { state: result.state, rejection: result.rejectedEvents[0]?.reason ?? null }
+    },
+    onError: (_, { originalId }) => {
+      if (originalId) return queryClient.invalidateQueries({ queryKey: matchKeys.state(matchId) })
+    },
     onSuccess: (result) => {
       queryClient.setQueryData(matchKeys.state(matchId), result.state)
       return queryClient.invalidateQueries({ queryKey: matchKeys.byStage(stageId) })

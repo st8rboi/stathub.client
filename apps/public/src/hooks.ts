@@ -9,7 +9,8 @@ export const publicKeys = {
   league: (slug: string) => ['public', 'league', slug] as const,
   stage: (stageId: string) => ['public', 'stage', stageId] as const,
   match: (matchId: string) => ['public', 'match', matchId] as const,
-  team: (teamId: string, stageId: string) => ['public', 'team', teamId, stageId] as const,
+  team: (teamId: string, stageId: string, tournamentId: string) =>
+    ['public', 'team', teamId, stageId, tournamentId] as const,
   player: (playerId: string) => ['public', 'player', playerId] as const,
   live: () => ['public', 'live'] as const,
   matchDays: (timeZone: string) => ['public', 'match-days', timeZone] as const,
@@ -56,15 +57,13 @@ export const useMatchDays = (timeZone: string) =>
     refetchInterval: 5 * 60_000,
   })
 
-export const useTeam = (teamId: string, stageId: string) =>
+export const useTeam = (teamId: string, stageId: string, tournamentId: string) =>
   useQuery({
-    queryKey: publicKeys.team(teamId, stageId),
-    queryFn: () => publicApi.team(teamId, stageId || undefined),
+    queryKey: publicKeys.team(teamId, stageId, tournamentId),
+    queryFn: () => publicApi.team(teamId, stageId, tournamentId),
     enabled: !!teamId,
     refetchInterval: (queryState) =>
       hasLiveRows(queryState.state.data?.standings) ? LIVE_STANDINGS_REFETCH_MS : false,
-    // Переключение этапа не мигает скелетоном: старые данные видны, пока грузятся новые.
-    placeholderData: (previous) => (previous?.team.id === teamId ? previous : undefined),
   })
 
 export const usePlayer = (playerId: string) =>

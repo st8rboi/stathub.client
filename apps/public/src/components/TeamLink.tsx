@@ -1,8 +1,15 @@
 import { Link } from 'react-router'
 
-export const teamPath = (teamId: string) => `/teams/${teamId}`
+type TeamContext = { stageId?: string; tournamentId?: string }
 
-type TeamLinkProps = {
+export function teamPath(teamId: string, { stageId, tournamentId }: TeamContext = {}) {
+  const path = `/teams/${teamId}`
+  if (stageId) return `${path}?stage=${encodeURIComponent(stageId)}`
+  if (tournamentId) return `${path}?tournament=${encodeURIComponent(tournamentId)}`
+  return path
+}
+
+type TeamLinkProps = TeamContext & {
   teamId: string | null | undefined
   name: string | null | undefined
   logoUrl?: string | null
@@ -16,7 +23,7 @@ type TeamLinkProps = {
  * рендерится обычным текстом. Внутри другой ссылки (строка матча) не использовать: вложенные
  * ссылки — невалидный HTML.
  */
-export function TeamLink({ teamId, name, logoUrl = null, hideLogo = false, className }: TeamLinkProps) {
+export function TeamLink({ teamId, stageId, tournamentId, name, logoUrl = null, hideLogo = false, className }: TeamLinkProps) {
   const content = (
     <>
       {!hideLogo &&
@@ -34,7 +41,7 @@ export function TeamLink({ teamId, name, logoUrl = null, hideLogo = false, class
   if (!teamId) return <div className={classes}>{content}</div>
 
   return (
-    <Link to={teamPath(teamId)} className={classes + ' team-link'}>
+    <Link to={teamPath(teamId, { stageId, tournamentId })} className={classes + ' team-link'}>
       {content}
     </Link>
   )

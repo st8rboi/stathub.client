@@ -11,6 +11,8 @@ export const matchesApi = {
   cancel: (id: string) => request<Match>('POST', `/matches/${id}/cancel`),
   /** Матч и протокол целиком. */
   state: (id: string) => request<MatchState>('GET', `/matches/${id}/state`),
+  editEvent: (id: string, eventId: string, replacement: NewProtocolEvent) =>
+    request<MatchState>('PUT', `/matches/${id}/events/${eventId}`, replacement),
   /**
    * События от организатора. Время событий считается по часам сервера (из протокола),
    * поэтому sentAtUtc не передаём: иначе сервер «поправил» бы его на расхождение часов браузера.
