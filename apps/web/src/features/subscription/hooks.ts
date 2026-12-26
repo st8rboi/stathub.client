@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAccounts, useAssignments } from '@/features/accounts/hooks'
 import { useAuth } from '@/features/auth/authContext'
 import type { UserProfile } from '@/features/auth/types'
 import { subscriptionApi } from './api'
@@ -24,8 +25,21 @@ export function useCurrentSubscription() {
   return {
     ...query,
     canCreateLeague: query.isSuccess && (limit === null || (limit !== undefined && query.data.activeLeagues < limit)),
+    canUseMedia: query.isSuccess && query.data.subscription.canUseMedia,
     canManageFinance: query.isSuccess && query.data.subscription.canManageFinance,
   }
+}
+
+export function useStaffCount() {
+  const users = useAccounts()
+  const assignments = useAssignments()
+  if (users.isError || assignments.isError) return null
+  if (!users.data || !assignments.data) return undefined
+
+  const staff = new Set(assignments.data
+    .filter(({ role }) => role === 'Admin' || role === 'Referee' || role === 'Statistician')
+    .map(({ userId }) => userId))
+  return users.data.filter((user) => user.isActive && user.role !== 'Organizer' && staff.has(user.id)).length
 }
 
 export const usePlans = () =>

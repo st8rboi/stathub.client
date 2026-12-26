@@ -4,6 +4,7 @@ import { RefereeAssign, StatisticianAssign } from '@/features/accounts/component
 import { useAssignments } from '@/features/accounts/hooks'
 import { useTournamentTeams } from '@/features/rosters/hooks'
 import { useTeamsByIds } from '@/features/teams/hooks'
+import { useCurrentSubscription } from '@/features/subscription/hooks'
 import { useStageOutlet } from '@/features/tournaments/stageOutlet'
 import { dayKey, formatDayHeading, formatTime, plural, toLocalInputValue } from '@/shared/lib/format'
 import { copyText, overlayUrl } from '@/shared/lib/publicSite'
@@ -35,6 +36,7 @@ export default function StageMatchesPage() {
   const { stage, basePath } = useStageOutlet()
   const confirm = useConfirm()
 
+  const { canUseMedia } = useCurrentSubscription()
   const matches = useStageMatches(stage.id)
   // Команды берём из заявок этапа: в дивизионе играют только его участники.
   const stageTeams = useTournamentTeams(stage.id)
@@ -240,7 +242,7 @@ export default function StageMatchesPage() {
             </button>
           </div>
 
-          {overlayLink && (
+          {canUseMedia && overlayLink && (
             <p className="notice">
               {overlayLink.copied ? 'Скопирована ссылка' : 'Ссылка'} на оверлей матча №{overlayLink.number}:{' '}
               <code>{overlayLink.url}</code>
@@ -272,7 +274,7 @@ export default function StageMatchesPage() {
                       setEditingId(match.id)
                     }}
                     onDelete={() => askDelete(match)}
-                    onCopyOverlay={() => void copyOverlayLink(match)}
+                    onCopyOverlay={canUseMedia ? () => void copyOverlayLink(match) : undefined}
                   />
                 ))}
               </ul>
@@ -355,7 +357,7 @@ function MatchRow({
   onEdit: () => void
   onDelete: () => void
   onCancel: () => void
-  onCopyOverlay: () => void
+  onCopyOverlay?: () => void
 }) {
   const live = LIVE_STATUSES.includes(match.status)
   const notStarted = match.status === 'Scheduled' || match.status === 'Cancelled'
@@ -404,7 +406,11 @@ function MatchRow({
       <span className="match-actions">
         <Menu triggerClassName="icon-button" triggerLabel={`Действия с матчем ${home} — ${away}`} trigger={<Icon name="more" />} align="end">
           <MenuLink to={protocolPath} label="Протокол" />
-          <MenuButton onClick={onCopyOverlay}>Ссылка на оверлей</MenuButton>
+          {onCopyOverlay ? (
+            <MenuButton onClick={onCopyOverlay}>Ссылка на оверлей</MenuButton>
+          ) : (
+            <MenuLink to="/subscription#premium" label="Оверлей OBS" hint="Premium" />
+          )}
           {isEditable(match) && (
             <>
               <MenuButton onClick={onEdit}>Изменить</MenuButton>

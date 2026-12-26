@@ -42,6 +42,7 @@ export const publicApi = {
   matchDays: (timeZone: string) =>
     request<PublicMatchDay[]>(`/public/match-days${query({ timeZone })}`),
   match: (matchId: string) => request<PublicMatchPage>(`/public/matches/${matchId}`),
+  overlay: (id: string) => request<PublicMatchPage>(`/public/matches/${encodeURIComponent(id)}/overlay`),
   /** Матч по короткому сквозному номеру — для ссылки на оверлей трансляции. */
   matchByNumber: (number: number) => request<PublicMatchPage>(`/public/matches/by-number/${number}`),
   /** Без этапа сервер выбирает самое свежее участие в указанном турнире или среди всех турниров. */
