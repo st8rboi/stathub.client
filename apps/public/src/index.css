@@ -1325,23 +1325,6 @@ td.stats-name {
   background: var(--red-soft);
 }
 
-/* Полоска слева — чтобы live-строку было видно и на фоне «своей» команды. */
-.standings-row--live td:first-child {
-  box-shadow: inset 3px 0 0 var(--live-accent, var(--muted));
-}
-
-.standings-row--win {
-  --live-accent: var(--green);
-}
-
-.standings-row--draw {
-  --live-accent: var(--amber);
-}
-
-.standings-row--loss {
-  --live-accent: var(--red);
-}
-
 .standings-team-cell {
   display: flex;
   align-items: center;

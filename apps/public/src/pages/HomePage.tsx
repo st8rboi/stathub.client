@@ -5,7 +5,7 @@ import type { PublicMatch, PublicMatchDay } from '@/api/types'
 import { CompetitionGroup, matchesWord, type Competition } from '@/components/CompetitionGroup'
 import { Skeleton } from '@/components/Skeleton'
 import { StandingsPanel } from '@/components/StandingsPanel'
-import { useLeagues, useMatchDays, useSchedule } from '@/hooks'
+import { useLeagues, useLive, useMatchDays, useSchedule } from '@/hooks'
 import { isLiveMatch } from '@/labels'
 import { useRealtime } from '@/realtime'
 
@@ -99,17 +99,28 @@ export default function HomePage() {
   const [timeZone] = useState(browserTimeZone)
   const [todayKey] = useState(() => dayKey(new Date()))
   const [pickedKey, setPickedKey] = useState<string | null>(null)
-  const [filter, setFilter] = useState<MatchFilter>('all')
+  const [pickedFilter, setPickedFilter] = useState<MatchFilter | null>(null)
 
   // Полоса дат — только дни, в которые есть матчи: у любительских лиг игровых дней 1–2 в неделю,
   // и пустые вкладки только мешали бы листать.
   const matchDays = useMatchDays(timeZone)
   const days = useMemo(() => matchDays.data ?? [], [matchDays.data])
 
-  // Пока пользователь ничего не выбрал (или выбранный день исчез после обновления) —
-  // ближайший к сегодняшнему день с матчами.
+  // Идущий матч может относиться к другому дню, например после полуночи.
+  const live = useLive()
+  const liveDays = useMemo(() => {
+    const dates = new Set(
+      (live.data ?? [])
+        .filter((match) => match.leagueSlug !== '')
+        .map((match) => dayKey(new Date(match.scheduledTimeUtc))),
+    )
+    return days.filter((day) => dates.has(day.date))
+  }, [days, live.data])
+
   const selectedKey =
-    pickedKey && days.some((day) => day.date === pickedKey) ? pickedKey : nearestDay(days, todayKey)
+    pickedKey && days.some((day) => day.date === pickedKey)
+      ? pickedKey
+      : nearestDay(liveDays, todayKey) ?? nearestDay(days, todayKey)
 
   const selectedRange = useMemo(() => {
     const from = parseDayKey(selectedKey ?? todayKey)
@@ -131,6 +142,7 @@ export default function HomePage() {
   )
 
   const liveCount = dayMatches.filter((match) => isLiveMatch(match.status)).length
+  const filter = pickedFilter ?? (liveCount > 0 ? 'live' : 'all')
   const visibleMatches = useMemo(
     () => dayMatches.filter((match) => matchesFilter(match, filter)),
     [dayMatches, filter],
@@ -208,7 +220,10 @@ export default function HomePage() {
               type="button"
               className={item.id === filter ? 'chip active' : 'chip'}
               aria-pressed={item.id === filter}
-              onClick={() => setFilter(item.id)}
+              onClick={() => {
+                setPickedKey(selectedKey)
+                setPickedFilter(item.id)
+              }}
             >
               {item.id === 'live' && <span className="chip-dot" aria-hidden="true" />}
               {item.label}
