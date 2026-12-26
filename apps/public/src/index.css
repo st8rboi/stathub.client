@@ -856,13 +856,30 @@ h2 {
 /* ---------- Сайдбар с таблицей ---------- */
 
 .side-panel {
-  padding: 14px;
+  --panel-padding: 14px;
+  --cell-padding: 5px;
+  padding: var(--panel-padding);
+}
+
+/* Фон строк доходит до краёв карточки, а содержимое остаётся на месте. */
+.side-panel .table-scroll {
+  margin-inline: calc(-1 * var(--panel-padding));
 }
 
 /* В узкой колонке четыре числовые колонки съедают место у названий — ужимаем отступы. */
 .side-panel th,
 .side-panel td {
-  padding: 8px 5px;
+  padding: 8px var(--cell-padding);
+}
+
+.side-panel th:first-child,
+.side-panel td:first-child {
+  padding-left: calc(var(--panel-padding) + var(--cell-padding));
+}
+
+.side-panel th:last-child,
+.side-panel td:last-child {
+  padding-right: calc(var(--panel-padding) + var(--cell-padding));
 }
 
 .standings-pos {
@@ -2359,12 +2376,12 @@ a.standings-live-score:focus-visible {
 
   .side-panel th:first-child,
   .side-panel td:first-child {
-    padding-left: 0;
+    padding-left: var(--panel-padding);
   }
 
   .side-panel th:last-child,
   .side-panel td:last-child {
-    padding-right: 0;
+    padding-right: var(--panel-padding);
   }
 }
 
