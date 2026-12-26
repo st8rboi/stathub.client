@@ -29,6 +29,7 @@ import { RequireAuth, RequireStaff } from './RequireAuth'
 import { AppShell } from './shell/AppShell'
 import './styles/subscriptions.css'
 
+const TournamentMediaPage = lazy(() => import('@/features/media/pages/TournamentMediaPage'))
 const PlatformPage = lazy(() => import('@/features/platform/PlatformPage'))
 const SubscriptionPage = lazy(() => import('@/features/subscription/SubscriptionPage'))
 const StageFeesPage = lazy(() => import('@/features/tournaments/pages/StageFeesPage'))
@@ -89,6 +90,7 @@ export default function App() {
                   <Route index element={<TournamentStagesPage />} />
                   <Route path="fees" element={<Suspense fallback={<Loading />}><TournamentFeesPage /></Suspense>} />
                   <Route path="discipline" element={<TournamentDisciplinePage />} />
+                  <Route path="media" element={<Suspense fallback={<Loading />}><TournamentMediaPage /></Suspense>} />
                   <Route path="settings" element={<TournamentSettingsPage />} />
                 </Route>
                 <Route path="stages/:stageId">

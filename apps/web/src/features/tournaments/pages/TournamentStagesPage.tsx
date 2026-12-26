@@ -7,8 +7,6 @@ import { Icon } from '@/shared/ui/Icon'
 import { Card, EmptyState } from '@/shared/ui/layout'
 import { Menu, MenuButton } from '@/shared/ui/Menu'
 import { Modal } from '@/shared/ui/Modal'
-import { broadcastTemplate } from '@/features/media/broadcastTemplates'
-import { SchedulePostDialog } from '@/features/media/SchedulePostDialog'
 import { StageForm } from '../components/StageForm'
 import {
   useAddDivision,
@@ -45,8 +43,6 @@ export default function TournamentStagesPage() {
   const [addingTo, setAddingTo] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [divisionDialog, setDivisionDialog] = useState<DivisionDialog | null>(null)
-  const [mediaDialog, setMediaDialog] = useState<'schedule' | 'broadcast' | null>(null)
-  const hasBroadcastDivision = divisions.some(({ name }) => broadcastTemplate(name))
   const editing = stages.find((stage) => stage.id === editingId)
 
   const multi = divisions.length > 1
@@ -255,27 +251,6 @@ export default function TournamentStagesPage() {
           {stageList(divisions[0])}
           <ErrorText error={deleteStage.error} />
         </>
-      )}
-
-      {stages.length > 0 && (
-        <div className="toolbar">
-          <button type="button" className="secondary" onClick={() => setMediaDialog('schedule')}>
-            Расписание для поста
-          </button>
-          {hasBroadcastDivision && (
-            <button type="button" className="secondary" onClick={() => setMediaDialog('broadcast')}>
-              Превью трансляций
-            </button>
-          )}
-        </div>
-      )}
-      {mediaDialog && (
-        <SchedulePostDialog
-          key={mediaDialog}
-          tournamentId={tournamentId}
-          broadcastMode={mediaDialog === 'broadcast'}
-          onClose={() => setMediaDialog(null)}
-        />
       )}
 
       <Modal open={addingTo !== null} onClose={() => setAddingTo(null)} title="Новый этап">
