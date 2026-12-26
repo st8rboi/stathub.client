@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { useCurrentSubscription } from '@/features/subscription/hooks'
+import { FinanceNotice } from '@/features/subscription/PlanStatus'
 import { useStageMatches } from '@/features/matches/hooks'
 import { useTeamsByIds } from '@/features/teams/hooks'
 import { formatDate, formatMoney } from '@/shared/lib/format'
@@ -26,6 +28,7 @@ export function StageFeesSection({
   stageId: string
   stageName: string
 }) {
+  const { data: current, error: subscriptionError, canManageFinance } = useCurrentSubscription()
   const settings = useFeeSettings(tournamentId, stageId)
   const summary = useFeeSummary(tournamentId, stageId)
   const [onlyDebt, setOnlyDebt] = useState(false)
@@ -77,12 +80,15 @@ export function StageFeesSection({
 
   return (
     <>
+      <FinanceNotice value={current} error={subscriptionError} />
       <div className="toolbar">
         <p className="muted">Начисления этого этапа: взносы за матчи и разовые</p>
-        <button type="button" onClick={() => setCharging(true)}>
-          <Icon name="plus" size={18} />
-          Начислить
-        </button>
+        {canManageFinance && (
+          <button type="button" onClick={() => setCharging(true)}>
+            <Icon name="plus" size={18} />
+            Начислить
+          </button>
+        )}
       </div>
 
       <ErrorText error={settings.error ?? summary.error ?? charges.error} />
@@ -124,7 +130,9 @@ export function StageFeesSection({
                   : 'Загрузка…'
                 : onlyDebt
                 ? 'Долгов нет: все начисления этапа оплачены или отменены.'
-                : 'Начислений нет. Взносы за матчи создаются вместе с матчем, если тариф больше нуля.'}
+                : canManageFinance
+                  ? 'Начислений нет. Взносы за матчи создаются вместе с матчем, если тариф больше нуля.'
+                  : 'Начислений нет.'}
             </p>
           </div>
         ) : (
@@ -135,7 +143,7 @@ export function StageFeesSection({
                 <th>Команда</th>
                 <th>Сумма</th>
                 <th>Статус</th>
-                <th />
+                {canManageFinance && <th />}
               </tr>
             </thead>
             <tbody>
@@ -164,9 +172,11 @@ export function StageFeesSection({
                         </div>
                       )}
                     </td>
-                    <td className="actions-cell">
-                      <ChargeActions charge={charge} teamName={name} />
-                    </td>
+                    {canManageFinance && (
+                      <td className="actions-cell">
+                        <ChargeActions charge={charge} teamName={name} />
+                      </td>
+                    )}
                   </tr>
                 )
               })}
@@ -175,51 +185,55 @@ export function StageFeesSection({
         )}
       </Card>
 
-      <Card title="Тариф за матч на этапе">
-        <form onSubmit={onSetFee}>
-          <div className="row">
-            <label>
-              Свой взнос за матч с команды, ₽
-              <input
-                name="amount"
-                type="number"
-                min={0}
-                step={1}
-                placeholder={`как в турнире: ${settings.data?.tournamentAmount ?? 0}`}
-                defaultValue={settings.data?.stageAmount ?? ''}
-                key={settings.data?.stageAmount ?? 'inherit'}
-              />
-            </label>
-          </div>
-          {error && <p className="error">{error}</p>}
-          <ErrorText error={setStageFee.error} />
-          <div className="actions">
-            <button type="submit" disabled={setStageFee.isPending}>
-              Сохранить
-            </button>
-            {ownTariff && (
-              <button
-                type="button"
-                className="secondary"
-                disabled={setStageFee.isPending}
-                onClick={() => setStageFee.mutate({ stageId, amount: null })}
-              >
-                Как в турнире
+      {canManageFinance && (
+        <Card title="Тариф за матч на этапе">
+          <form onSubmit={onSetFee}>
+            <div className="row">
+              <label>
+                Свой взнос за матч с команды, ₽
+                <input
+                  name="amount"
+                  type="number"
+                  min={0}
+                  step={1}
+                  placeholder={`как в турнире: ${settings.data?.tournamentAmount ?? 0}`}
+                  defaultValue={settings.data?.stageAmount ?? ''}
+                  key={settings.data?.stageAmount ?? 'inherit'}
+                />
+              </label>
+            </div>
+            {error && <p className="error">{error}</p>}
+            <ErrorText error={setStageFee.error} />
+            <div className="actions">
+              <button type="submit" disabled={setStageFee.isPending}>
+                Сохранить
               </button>
-            )}
-          </div>
-          <p className="hint">Пустое поле — действует тариф турнира. Тариф применяется к новым матчам.</p>
-        </form>
-      </Card>
+              {ownTariff && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={setStageFee.isPending}
+                  onClick={() => setStageFee.mutate({ stageId, amount: null })}
+                >
+                  Как в турнире
+                </button>
+              )}
+            </div>
+            <p className="hint">Пустое поле — действует тариф турнира. Тариф применяется к новым матчам.</p>
+          </form>
+        </Card>
+      )}
 
-      <Modal open={charging} onClose={() => setCharging(false)} title="Начисление команде">
-        <ManualChargeForm
-          tournamentId={tournamentId}
-          stages={[{ id: stageId, name: stageName }]}
-          presetStageId={stageId}
-          onDone={() => setCharging(false)}
-        />
-      </Modal>
+      {canManageFinance && (
+        <Modal open={charging} onClose={() => setCharging(false)} title="Начисление команде">
+          <ManualChargeForm
+            tournamentId={tournamentId}
+            stages={[{ id: stageId, name: stageName }]}
+            presetStageId={stageId}
+            onDone={() => setCharging(false)}
+          />
+        </Modal>
+      )}
     </>
   )
 }

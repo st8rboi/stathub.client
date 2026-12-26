@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { currentKey } from '@/features/subscription/hooks'
 import { leaguesApi } from './api'
 import type { UpdateLeagueBody } from './types'
 
@@ -23,6 +24,7 @@ function useLeagueMutation<TData, TVariables>(mutationFn: (variables: TVariables
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: currentKey }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: leagueKeys.all }),
   })
 }
@@ -37,6 +39,7 @@ export const useDeleteLeague = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => leaguesApi.remove(id),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: currentKey }),
     onSuccess: (_, id) => {
       queryClient.removeQueries({ queryKey: leagueKeys.detail(id) })
       return queryClient.invalidateQueries({ queryKey: [...leagueKeys.all, 'list'] })

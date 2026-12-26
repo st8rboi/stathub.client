@@ -2,6 +2,7 @@ import { Link, NavLink } from 'react-router'
 import { useAuth } from '@/features/auth/authContext'
 import { useLeagues } from '@/features/leagues/hooks'
 import { useOrganizer } from '@/features/organizer/organizerContext'
+import { canViewSubscription } from '@/features/subscription/hooks'
 import { initials } from '@/shared/lib/initials'
 import { BrandMark } from '@/shared/ui/BrandMark'
 import { Icon } from '@/shared/ui/Icon'
@@ -78,6 +79,15 @@ export function Sidebar({ id, onClose }: { id: string; onClose: () => void }) {
           <Icon name="idcard" />
           Администраторы
         </NavLink>
+        {canViewSubscription(user) && (
+          <>
+            <p className="sidebar-section">Организация</p>
+            <NavLink to="/subscription" className="sidebar-link">
+              <Icon name="layers" />
+              Подписка
+            </NavLink>
+          </>
+        )}
       </nav>
 
       <div className="sidebar-foot">

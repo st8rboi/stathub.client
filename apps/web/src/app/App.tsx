@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import LoginPage from '@/features/auth/LoginPage'
 import AdminsPage from '@/features/accounts/pages/AdminsPage'
@@ -15,19 +16,23 @@ import StatPanelPage from '@/features/statistician/pages/StatPanelPage'
 import { StatisticianShell } from '@/features/statistician/StatisticianShell'
 import TournamentTeamPage from '@/features/rosters/pages/TournamentTeamPage'
 import TeamsPage from '@/features/teams/pages/TeamsPage'
-import StageFeesPage from '@/features/tournaments/pages/StageFeesPage'
 import StageLayout from '@/features/tournaments/pages/StageLayout'
 import StageSettingsPage from '@/features/tournaments/pages/StageSettingsPage'
 import StageTeamsPage from '@/features/tournaments/pages/StageTeamsPage'
 import TournamentDisciplinePage from '@/features/tournaments/pages/TournamentDisciplinePage'
-import TournamentFeesPage from '@/features/tournaments/pages/TournamentFeesPage'
 import TournamentLayout from '@/features/tournaments/pages/TournamentLayout'
 import TournamentSettingsPage from '@/features/tournaments/pages/TournamentSettingsPage'
 import TournamentStagesPage from '@/features/tournaments/pages/TournamentStagesPage'
-import { EmptyState } from '@/shared/ui/layout'
+import { EmptyState, Loading } from '@/shared/ui/layout'
 import { Providers } from './providers'
 import { RequireAuth, RequireStaff } from './RequireAuth'
 import { AppShell } from './shell/AppShell'
+import './styles/subscriptions.css'
+
+const PlatformPage = lazy(() => import('@/features/platform/PlatformPage'))
+const SubscriptionPage = lazy(() => import('@/features/subscription/SubscriptionPage'))
+const StageFeesPage = lazy(() => import('@/features/tournaments/pages/StageFeesPage'))
+const TournamentFeesPage = lazy(() => import('@/features/tournaments/pages/TournamentFeesPage'))
 
 /**
  * Дерево роутов повторяет иерархию соревнования: лига → турнир → этап → команда.
@@ -39,6 +44,15 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+
+          <Route
+            path="platform"
+            element={
+              <RequireAuth platform>
+                <Suspense fallback={<Loading />}><PlatformPage /></Suspense>
+              </RequireAuth>
+            }
+          />
 
           {/* Рабочее место статистика: свой каркас без меню админки, только назначенные матчи. */}
           <Route
@@ -63,6 +77,7 @@ export default function App() {
             }
           >
             <Route index element={<LeaguesPage />} />
+            <Route path="subscription" element={<Suspense fallback={<Loading />}><SubscriptionPage /></Suspense>} />
 
             <Route path="leagues/:leagueId">
               <Route element={<LeagueLayout />}>
@@ -72,7 +87,7 @@ export default function App() {
               <Route path="tournaments/:tournamentId">
                 <Route element={<TournamentLayout />}>
                   <Route index element={<TournamentStagesPage />} />
-                  <Route path="fees" element={<TournamentFeesPage />} />
+                  <Route path="fees" element={<Suspense fallback={<Loading />}><TournamentFeesPage /></Suspense>} />
                   <Route path="discipline" element={<TournamentDisciplinePage />} />
                   <Route path="settings" element={<TournamentSettingsPage />} />
                 </Route>
@@ -80,7 +95,7 @@ export default function App() {
                   <Route element={<StageLayout />}>
                     <Route index element={<StageMatchesPage />} />
                     <Route path="teams" element={<StageTeamsPage />} />
-                    <Route path="fees" element={<StageFeesPage />} />
+                    <Route path="fees" element={<Suspense fallback={<Loading />}><StageFeesPage /></Suspense>} />
                     <Route path="settings" element={<StageSettingsPage />} />
                   </Route>
                   <Route path="teams/:tournamentTeamId" element={<TournamentTeamPage />} />
