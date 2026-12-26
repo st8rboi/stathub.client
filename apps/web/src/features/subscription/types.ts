@@ -1,12 +1,20 @@
 export type Plan = 'Start' | 'Pro' | 'Premium'
 
-export interface PlanLimits {
-  plan: Plan
+interface Capabilities {
   activeLeagueLimit: number | null
+  staffLimit: number | null
   canManageFinance: boolean
+  canAppointAdmins: boolean
+  canExportStatistics: boolean
+  canUseMedia: boolean
 }
 
-export interface Subscription extends Omit<PlanLimits, 'plan'> {
+export interface PlanLimits extends Capabilities {
+  plan: Plan
+  prices: { months: number; rubles: number }[]
+}
+
+export interface Subscription extends Capabilities {
   tenantId: string
   assignedPlan: Plan
   effectivePlan: Plan

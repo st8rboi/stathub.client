@@ -235,6 +235,7 @@ export type StatisticsRound = {
 
 /** Статистика игроков одного дивизиона турнира с фильтром по туру. */
 export type TournamentStatistics = {
+  canExportStatistics: boolean
   tournament: PublicTournamentHeader
   rows: PlayerStatisticsRow[]
   divisionId: string | null

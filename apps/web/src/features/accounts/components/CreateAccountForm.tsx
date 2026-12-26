@@ -1,4 +1,7 @@
 import { useId, useState, type SubmitEvent } from 'react'
+import { Link } from 'react-router'
+import { useCurrentSubscription, useStaffCount } from '@/features/subscription/hooks'
+import { Loading } from '@/shared/ui/layout'
 import { generatePassword } from '@/shared/lib/password'
 import { CopyField } from '@/shared/ui/CopyField'
 import { ErrorText } from '@/shared/ui/ErrorText'
@@ -24,6 +27,8 @@ export function CreateAccountForm({
   roles: AccountRole[]
   onDone: () => void
 }) {
+  const current = useCurrentSubscription()
+  const staff = useStaffCount()
   const create = useCreateAccount()
   const [password, setPassword] = useState(() => generatePassword())
   const [showPassword, setShowPassword] = useState(true)
@@ -44,6 +49,23 @@ export function CreateAccountForm({
           </button>
         </div>
       </div>
+    )
+  }
+
+  if (current.isPending) return <Loading />
+  if (current.isError) return <ErrorText error={current.error} />
+
+  const { staffLimit, canAppointAdmins } = current.data.subscription
+  const adminLocked = !canAppointAdmins && roles.every((role) => role === 'Admin')
+  const full = staffLimit !== null && typeof staff === 'number' && staff >= staffLimit && !roles.includes('Coach')
+  if (adminLocked || full) {
+    return (
+      <p className="notice">
+        {adminLocked
+          ? 'Назначать администраторов можно на тарифах Pro и Premium.'
+          : `Достигнут лимит сотрудников (${staffLimit}). Судьи, статистики и администраторы занимают по одному месту.`}
+        {' '}<Link to="/subscription">Сравнить тарифы</Link>
+      </p>
     )
   }
 

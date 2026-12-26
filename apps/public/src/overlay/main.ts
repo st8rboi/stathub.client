@@ -10,6 +10,7 @@
  */
 import './overlay.css'
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
+import { ApiError } from '@/api/client'
 import { publicApi } from '@/api/publicApi'
 import type { PublicEvent, PublicMatch, PublicMatchPage, PublicMatchStatistics, PublicTeamStats } from '@/api/types'
 import { competitionLabel, formatTime, isLiveMatch, periodElapsedSeconds } from '@/labels'
@@ -560,7 +561,7 @@ function createApiSource(matchParam: string): MatchSource {
 
   return {
     load: async () => {
-      const page = number === null ? await publicApi.match(matchParam) : await publicApi.matchByNumber(number)
+      const page = number === null ? await publicApi.overlay(matchParam) : await publicApi.matchByNumber(number)
       resolveId?.(page.match.id)
       return page
     },
@@ -616,6 +617,7 @@ function startOverlay(source: MatchSource) {
 
     try {
       const page = await source.load()
+      root.style.display = ''
       bonusBall = page.bonusBall
       renderBug(page.match)
       renderStats(page.statistics)
@@ -623,8 +625,14 @@ function startOverlay(source: MatchSource) {
       const preview = renderPreview(page.match)
       el.bug.classList.toggle('is-visible', !preview)
       schedulePoll(isLiveMatch(page.match.status) ? POLL_LIVE_MS : POLL_IDLE_MS)
-    } catch {
-      schedulePoll(RETRY_MS)
+    } catch (error) {
+      // При отзыве доступа убираем устаревшее табло из эфира, без сообщений поверх видео.
+      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+        root.style.display = 'none'
+        schedulePoll(POLL_IDLE_MS)
+      } else {
+        schedulePoll(RETRY_MS)
+      }
     } finally {
       loading = false
       if (pending) {

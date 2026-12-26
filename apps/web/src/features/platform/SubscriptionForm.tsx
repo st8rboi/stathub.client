@@ -26,6 +26,18 @@ export function SubscriptionForm({ organization, plans, onClose, onSaved }: Prop
   const selected = plans.find((item) => item.plan === plan)
   const unchanged = plan === subscription.effectivePlan && (plan === 'Start' || expiry === initialExpiry)
 
+  function setPeriod(months: number, now: number) {
+    // Продлеваем текущий тариф с его окончания. При смене тарифа отсчёт начинается сегодня.
+    const currentEnd = subscription.expiresAtUtc ? Date.parse(subscription.expiresAtUtc) : 0
+    const end = new Date(plan === subscription.effectivePlan ? Math.max(now, currentEnd) : now)
+    const day = end.getDate()
+    end.setMonth(end.getMonth() + months + 1, 0)
+    end.setDate(Math.min(day, end.getDate()))
+    setExpiry(toLocalInputValue(end))
+    setError('')
+    assign.reset()
+  }
+
   const save = async (event: FormEvent) => {
     event.preventDefault()
     if (assign.isPending || !selected || unchanged) return
@@ -77,7 +89,18 @@ export function SubscriptionForm({ organization, plans, onClose, onSaved }: Prop
           </div>
           {selected && (
             <div className="hint">
-              Активных лиг — {selected.activeLeagueLimit ?? 'без лимита'}. Взносы — {selected.canManageFinance ? 'управление' : 'только просмотр'}.
+              Активных лиг — {selected.activeLeagueLimit ?? 'без лимита'}. Сотрудников — {selected.staffLimit ?? 'без лимита'}.
+              {' '}Взносы — {selected.canManageFinance ? 'управление' : 'только просмотр'}.
+              {' '}Медиа и OBS — {selected.canUseMedia ? 'доступны' : 'недоступны'}.
+            </div>
+          )}
+          {selected && selected.prices.length > 0 && (
+            <div className="chips" role="group" aria-label="Рассчитать дату окончания">
+              {selected.prices.map(({ months, rubles }) => (
+                <button type="button" className="chip" key={months} onClick={() => setPeriod(months, Date.now())}>
+                  {months} мес. · {rubles.toLocaleString('ru-RU')} ₽
+                </button>
+              ))}
             </div>
           )}
           {plan !== 'Start' && (

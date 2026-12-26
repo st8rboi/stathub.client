@@ -340,7 +340,7 @@ export default function StatisticsPage() {
             </div>
           )}
 
-          {statistics.isSuccess && rows.length > 0 && (
+          {statistics.isSuccess && statistics.data.canExportStatistics && rows.length > 0 && (
             <div className="stats-full">
               <span className="muted">
                 {sectionRows.length > TOP_SIZE && `Топ-${TOP_SIZE} из ${sectionRows.length}. `}
