@@ -10,10 +10,11 @@ export interface UserProfile {
   login: string
   displayName: string
   email: string | null
-  tenantId: string
-  tenantName: string
-  tenantSlug: string
-  role: Membership['role']
+  isSuperAdmin: boolean
+  tenantId: string | null
+  tenantName: string | null
+  tenantSlug: string | null
+  role: Membership['role'] | null
   memberships: Membership[]
 }
 

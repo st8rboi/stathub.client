@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { useCurrentSubscription } from '@/features/subscription/hooks'
+import { FinanceNotice } from '@/features/subscription/PlanStatus'
 import { formatDate, formatMoney } from '@/shared/lib/format'
 import { ErrorText } from '@/shared/ui/ErrorText'
 import { Icon } from '@/shared/ui/Icon'
@@ -22,6 +24,7 @@ export function TournamentFeesSection({
   tournamentId: string
   stages: { id: string; name: string }[]
 }) {
+  const { data: current, error: subscriptionError, canManageFinance } = useCurrentSubscription()
   const settings = useFeeSettings(tournamentId)
   const summary = useFeeSummary(tournamentId)
   const debts = useTeamDebts(tournamentId)
@@ -58,14 +61,17 @@ export function TournamentFeesSection({
 
   return (
     <>
+      <FinanceNotice value={current} error={subscriptionError} />
       <div className="toolbar">
         <p className="muted">
           {debtors > 0 ? `Должников: ${debtors} из ${teamDebts.length}` : 'Сводка по всем этапам турнира'}
         </p>
-        <button type="button" onClick={() => setChargeTeamId('')} disabled={stages.length === 0}>
-          <Icon name="plus" size={18} />
-          Начислить
-        </button>
+        {canManageFinance && (
+          <button type="button" onClick={() => setChargeTeamId('')} disabled={stages.length === 0}>
+            <Icon name="plus" size={18} />
+            Начислить
+          </button>
+        )}
       </div>
 
       <ErrorText error={settings.error ?? summary.error ?? debts.error ?? charges.error} />
@@ -87,8 +93,9 @@ export function TournamentFeesSection({
       {/* Пока долги не загружены, «Начислений пока нет» показывать нельзя — это было бы неправдой. */}
       {debts.data && (teamDebts.length === 0 ? (
         <EmptyState icon="layers" title="Начислений пока нет">
-          Взносы за матчи появятся вместе с матчами. Вступительный взнос или штраф можно начислить кнопкой
-          «Начислить».
+          {canManageFinance
+            ? 'Взносы за матчи появятся вместе с матчами. Вступительный взнос или штраф можно начислить кнопкой «Начислить».'
+            : 'Здесь появится история взносов команд.'}
         </EmptyState>
       ) : (
         <Card title="Команды" flush>
@@ -98,9 +105,11 @@ export function TournamentFeesSection({
                 <th>Команда</th>
                 <th className="col-secondary">Оплачено</th>
                 <th>Долг</th>
-                <th>
-                  <span className="visually-hidden">Действия</span>
-                </th>
+                {canManageFinance && (
+                  <th>
+                    <span className="visually-hidden">Действия</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -116,16 +125,18 @@ export function TournamentFeesSection({
                   <td className="num">
                     {debt.debt > 0 ? <strong className="error-text">{formatMoney(debt.debt)}</strong> : <Badge tone="success">Нет</Badge>}
                   </td>
-                  <td>
-                    <Menu
-                      triggerClassName="icon-button"
-                      triggerLabel={`Действия: ${debt.teamName}`}
-                      trigger={<Icon name="more" />}
-                      align="end"
-                    >
-                      <MenuButton onClick={() => setChargeTeamId(debt.teamId)}>Начислить команде…</MenuButton>
-                    </Menu>
-                  </td>
+                  {canManageFinance && (
+                    <td>
+                      <Menu
+                        triggerClassName="icon-button"
+                        triggerLabel={`Действия: ${debt.teamName}`}
+                        trigger={<Icon name="more" />}
+                        align="end"
+                      >
+                        <MenuButton onClick={() => setChargeTeamId(debt.teamId)}>Начислить команде…</MenuButton>
+                      </Menu>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -167,7 +178,7 @@ export function TournamentFeesSection({
                 <th>Команда</th>
                 <th>Сумма</th>
                 <th>Статус</th>
-                <th />
+                {canManageFinance && <th />}
               </tr>
             </thead>
             <tbody>
@@ -194,9 +205,11 @@ export function TournamentFeesSection({
                       </div>
                     )}
                   </td>
-                  <td className="actions-cell">
-                    <ChargeActions charge={charge} teamName={charge.teamName} />
-                  </td>
+                  {canManageFinance && (
+                    <td className="actions-cell">
+                      <ChargeActions charge={charge} teamName={charge.teamName} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -204,40 +217,44 @@ export function TournamentFeesSection({
         )}
       </Card>
 
-      <Card title="Тариф за матч">
-        <form onSubmit={onSubmitFee}>
-          <div className="row">
-            <label>
-              Взнос за матч с одной команды, ₽
-              <input
-                name="amount"
-                type="number"
-                min={0}
-                step={1}
-                defaultValue={settings.data?.tournamentAmount ?? 0}
-                key={settings.data?.tournamentAmount ?? 'new'}
-              />
-            </label>
-          </div>
-          {error && <p className="error">{error}</p>}
-          <ErrorText error={setFee.error} />
-          <button type="submit" disabled={setFee.isPending}>
-            {setFee.isPending ? 'Сохраняем…' : 'Сохранить тариф'}
-          </button>
-          <p className="hint">
-            Применяется к новым матчам. В этапе можно задать свою сумму — она заменит турнирную.
-          </p>
-        </form>
-      </Card>
+      {canManageFinance && (
+        <Card title="Тариф за матч">
+          <form onSubmit={onSubmitFee}>
+            <div className="row">
+              <label>
+                Взнос за матч с одной команды, ₽
+                <input
+                  name="amount"
+                  type="number"
+                  min={0}
+                  step={1}
+                  defaultValue={settings.data?.tournamentAmount ?? 0}
+                  key={settings.data?.tournamentAmount ?? 'new'}
+                />
+              </label>
+            </div>
+            {error && <p className="error">{error}</p>}
+            <ErrorText error={setFee.error} />
+            <button type="submit" disabled={setFee.isPending}>
+              {setFee.isPending ? 'Сохраняем…' : 'Сохранить тариф'}
+            </button>
+            <p className="hint">
+              Применяется к новым матчам. В этапе можно задать свою сумму — она заменит турнирную.
+            </p>
+          </form>
+        </Card>
+      )}
 
-      <Modal open={chargeTeamId !== null} onClose={() => setChargeTeamId(null)} title="Начисление команде">
-        <ManualChargeForm
-          tournamentId={tournamentId}
-          stages={stages}
-          presetTeamId={chargeTeamId ?? ''}
-          onDone={() => setChargeTeamId(null)}
-        />
-      </Modal>
+      {canManageFinance && (
+        <Modal open={chargeTeamId !== null} onClose={() => setChargeTeamId(null)} title="Начисление команде">
+          <ManualChargeForm
+            tournamentId={tournamentId}
+            stages={stages}
+            presetTeamId={chargeTeamId ?? ''}
+            onDone={() => setChargeTeamId(null)}
+          />
+        </Modal>
+      )}
     </>
   )
 }
