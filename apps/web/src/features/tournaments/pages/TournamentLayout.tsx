@@ -104,6 +104,7 @@ export default function TournamentLayout() {
           { to: basePath, label: 'Этапы', end: true, count: data.stages.length },
           { to: `${basePath}/fees`, label: 'Взносы' },
           { to: `${basePath}/discipline`, label: 'Дисциплина' },
+          { to: `${basePath}/media`, label: 'Медиа' },
           { to: `${basePath}/settings`, label: 'Настройки' },
         ]}
       />
