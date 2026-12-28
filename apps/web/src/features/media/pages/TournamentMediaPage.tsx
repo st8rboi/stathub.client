@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { useAuth } from '@/features/auth/authContext'
 import { useTournamentOutlet } from '@/features/tournaments/tournamentOutlet'
 import { useCurrentSubscription } from '@/features/subscription/hooks'
 import { publicSiteOrigin } from '@/shared/lib/publicSite'
@@ -7,6 +8,7 @@ import { ErrorText } from '@/shared/ui/ErrorText'
 import { Badge, Card, EmptyState, Loading } from '@/shared/ui/layout'
 import preview from '../broadcast-artwork.png'
 import { broadcastTemplate } from '../broadcastTemplates'
+import { Broadcasts } from '../Broadcasts'
 import { SchedulePostDialog } from '../SchedulePostDialog'
 
 function PremiumPreview() {
@@ -16,7 +18,7 @@ function PremiumPreview() {
         <Badge tone="info">Premium</Badge>
         <h2>Графика для соцсетей и трансляций</h2>
         <p>Подготовьте расписание тура и анонсы матчей в PNG. Названия команд, эмблемы и время игр подставятся из турнира.</p>
-        <p>Для прямого эфира добавьте в OBS табло с текущим счётом и событиями матча.</p>
+        <p>Сохраняйте ключи вещания по матчам и копируйте ссылки на табло для PRISM или OBS.</p>
         <div className="actions">
           <Link className="media-upgrade" to="/subscription#premium">Условия Premium</Link>
           <a href={`${publicSiteOrigin()}/overlay.html?demo&bg`} target="_blank" rel="noopener noreferrer">
@@ -58,6 +60,7 @@ export default function TournamentMediaPage() {
 
 function MediaTools() {
   const { tournament } = useTournamentOutlet()
+  const { user } = useAuth()
   const [dialog, setDialog] = useState<'schedule' | 'broadcast' | null>(null)
 
   if (tournament.stages.length === 0) {
@@ -71,24 +74,27 @@ function MediaTools() {
   const hasBroadcastDivision = tournament.divisions.some(({ name }) => broadcastTemplate(name))
 
   return (
-    <Card title="Материалы для публикации">
-      <div className="actions">
-        <button type="button" onClick={() => setDialog('schedule')}>
-          Расписание для поста
-        </button>
-        {hasBroadcastDivision && (
-          <button type="button" className="secondary" onClick={() => setDialog('broadcast')}>
-            Превью трансляций
+    <>
+      <Card title="Материалы для публикации">
+        <div className="actions">
+          <button type="button" onClick={() => setDialog('schedule')}>
+            Расписание для поста
           </button>
+          {hasBroadcastDivision && (
+            <button type="button" className="secondary" onClick={() => setDialog('broadcast')}>
+              Превью трансляций
+            </button>
+          )}
+        </div>
+        {dialog && (
+          <SchedulePostDialog
+            tournamentId={tournament.id}
+            broadcastMode={dialog === 'broadcast'}
+            onClose={() => setDialog(null)}
+          />
         )}
-      </div>
-      {dialog && (
-        <SchedulePostDialog
-          tournamentId={tournament.id}
-          broadcastMode={dialog === 'broadcast'}
-          onClose={() => setDialog(null)}
-        />
-      )}
-    </Card>
+      </Card>
+      {user?.role === 'Organizer' && <Broadcasts key={tournament.id} />}
+    </>
   )
 }
