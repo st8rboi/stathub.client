@@ -11,6 +11,7 @@ import './schedule-fonts.css'
 
 interface Props {
   tournamentId: string
+  scheduleUrl?: string | null
   broadcastMode?: boolean
   onClose: () => void
 }
@@ -19,11 +20,12 @@ type DivisionSchedule = Awaited<ReturnType<typeof getSchedulePost>>['divisions']
 
 type ScheduleMatch = DivisionSchedule['matches'][number]
 
-export function SchedulePostDialog({ tournamentId, broadcastMode, onClose }: Props) {
+export function SchedulePostDialog({ tournamentId, scheduleUrl, broadcastMode, onClose }: Props) {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const schedule = useMutation({ mutationFn: (query: SchedulePostQuery) => getSchedulePost(tournamentId, query) })
 
-  const divisions = schedule.data?.divisions.filter(({ name }) => !broadcastMode || broadcastTemplate(name))
+  const { tournamentName = '', divisions: allDivisions } = schedule.data ?? {}
+  const divisions = allDivisions?.filter(({ name }) => !broadcastMode || broadcastTemplate(name))
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -73,6 +75,8 @@ export function SchedulePostDialog({ tournamentId, broadcastMode, onClose }: Pro
             <DivisionPost
               key={division.divisionId}
               division={division}
+              scheduleUrl={scheduleUrl}
+              tournamentName={tournamentName}
               query={schedule.variables}
               broadcast={broadcastMode ? broadcastTemplate(division.name) : undefined}
             />
@@ -83,12 +87,14 @@ export function SchedulePostDialog({ tournamentId, broadcastMode, onClose }: Pro
   )
 }
 
-function DivisionPost({ division, query, broadcast }: {
+function DivisionPost({ division, query, broadcast, scheduleUrl, tournamentName }: {
+  scheduleUrl?: string | null
+  tournamentName: string
   division: DivisionSchedule
   query: SchedulePostQuery
   broadcast?: BroadcastTemplate
 }) {
-  const download = useMutation({ mutationFn: () => downloadSchedulePost(division, query) })
+  const download = useMutation({ mutationFn: () => downloadSchedulePost(division, query, tournamentName, scheduleUrl) })
   const dateTime = new Intl.DateTimeFormat('ru-RU', {
     dateStyle: 'short',
     timeStyle: 'short',
@@ -158,8 +164,10 @@ const headerHeight = 244
 const footerStart = 968
 const matchHeight = 134
 
-async function downloadSchedulePost(division: DivisionSchedule, query: SchedulePostQuery) {
-  const artwork = await loadImage(scheduleArtwork).catch(() => {
+async function downloadSchedulePost(
+  division: DivisionSchedule, query: SchedulePostQuery, tournamentName: string, scheduleUrl?: string | null,
+) {
+  const artwork = await loadImage(scheduleUrl ?? scheduleArtwork).catch(() => {
     throw new Error('Не удалось загрузить оформление расписания.')
   })
 
@@ -177,25 +185,37 @@ async function downloadSchedulePost(division: DivisionSchedule, query: ScheduleP
   const context = canvas.getContext('2d')
   if (!context) throw new Error('Браузер не смог создать изображение расписания.')
 
-  // Шапка и партнёрские логотипы сохраняют пропорции. Под строки растягивается средняя часть фона.
-  const artworkScale = artwork.naturalHeight / artworkSize
-  const bands = [
-    [0, headerHeight, 0, headerHeight],
-    [headerHeight, footerStart, headerHeight, matchArea],
-    [footerStart, artworkSize, headerHeight + matchArea, artworkSize - footerStart],
-  ]
-  for (const [from, to, y, bandHeight] of bands) {
-    context.drawImage(
-      artwork, 0, from * artworkScale, artwork.naturalWidth, (to - from) * artworkScale,
-      0, y, artworkSize, bandHeight,
-    )
+  if (scheduleUrl) {
+    // Собственный фон заполняет пост без искажений, даже когда матчей много.
+    const scale = Math.max(artworkSize / artwork.naturalWidth, height / artwork.naturalHeight)
+    const w = artwork.naturalWidth * scale
+    const h = artwork.naturalHeight * scale
+    context.fillStyle = '#0c182b'
+    context.fillRect(0, 0, artworkSize, height)
+    context.drawImage(artwork, (artworkSize - w) / 2, (height - h) / 2, w, h)
+    context.fillStyle = 'rgba(5, 15, 33, .54)'
+    context.fillRect(0, 0, artworkSize, height)
+  } else {
+    // Шапка и партнёрские логотипы сохраняют пропорции. Под строки растягивается средняя часть фона.
+    const artworkScale = artwork.naturalHeight / artworkSize
+    const bands = [
+      [0, headerHeight, 0, headerHeight],
+      [headerHeight, footerStart, headerHeight, matchArea],
+      [footerStart, artworkSize, headerHeight + matchArea, artworkSize - footerStart],
+    ]
+    for (const [from, to, y, bandHeight] of bands) {
+      context.drawImage(
+        artwork, 0, from * artworkScale, artwork.naturalWidth, (to - from) * artworkScale,
+        0, y, artworkSize, bandHeight,
+      )
+    }
   }
 
   const heading = query.roundNumber ? `${division.name} · Тур ${query.roundNumber}` : division.name
   const date = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' })
   const start = new Date(query.from)
   const dateRange = query.from === query.through ? date.format(start) : date.formatRange(start, new Date(query.through))
-  const names = [heading, dateRange, ...teams.map((team) => team.name)].join(' ').toLocaleUpperCase('ru-RU')
+  const names = [heading, dateRange, tournamentName, 'Расписание', ...teams.map((team) => team.name)].join(' ').toLocaleUpperCase('ru-RU')
   await Promise.all([
     document.fonts.load('900 26px "Schedule Montserrat"', names),
     document.fonts.load('17px "Schedule Unbounded"', '0123456789. |:'),
@@ -205,6 +225,14 @@ async function downloadSchedulePost(division: DivisionSchedule, query: ScheduleP
 
   context.textBaseline = 'middle'
   context.fillStyle = '#fff'
+  if (scheduleUrl) {
+    context.textAlign = 'center'
+    context.font = '900 30px "Schedule Montserrat", sans-serif'
+    context.fillText(tournamentName.toLocaleUpperCase('ru-RU'), artworkSize / 2, 68, 840)
+    context.font = '900 66px "Schedule Montserrat", sans-serif'
+    context.fillText('РАСПИСАНИЕ', artworkSize / 2, 136)
+    context.textAlign = 'left'
+  }
   context.font = '900 26px "Schedule Montserrat", sans-serif'
   context.fillText(heading.toLocaleUpperCase('ru-RU'), 157, 219, 385)
   context.textAlign = 'right'

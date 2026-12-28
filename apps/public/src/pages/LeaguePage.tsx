@@ -50,7 +50,7 @@ export default function LeaguePage() {
   return <LeagueProfile {...league.data} />
 }
 
-function LeagueProfile({ league, tournaments }: PublicLeaguePage) {
+function LeagueProfile({ league, tournaments, headerUrl }: PublicLeaguePage) {
   const [params, setParams] = useSearchParams()
   const tab = (Object.keys(tabs) as Tab[]).find((key) => key === params.get('tab')) ?? 'overview'
   // API возвращает новые турниры первыми. Предпочитаем действующий с опубликованными этапами.
@@ -70,7 +70,7 @@ function LeagueProfile({ league, tournaments }: PublicLeaguePage) {
   return (
     <>
       <p className="crumb"><Link to="/leagues">← Все лиги</Link></p>
-      <LeagueHeader league={league} tournaments={tournaments} tab={tab} />
+      <LeagueHeader headerUrl={headerUrl} league={league} tournaments={tournaments} tab={tab} />
 
       {!tournament ? (
         <p className="notice">В лиге пока нет турниров.</p>
@@ -121,7 +121,7 @@ function LeagueProfile({ league, tournaments }: PublicLeaguePage) {
   )
 }
 
-function LeagueHeader({ league, tournaments, tab }: PublicLeaguePage & { tab: Tab }) {
+function LeagueHeader({ league, tournaments, headerUrl, tab }: PublicLeaguePage & { tab: Tab }) {
   const [params] = useSearchParams()
   const location = [league.city, league.region].filter(Boolean).join(', ')
   const stageCount = tournaments.reduce((sum, item) => sum + item.stages.length, 0)
@@ -129,6 +129,7 @@ function LeagueHeader({ league, tournaments, tab }: PublicLeaguePage & { tab: Ta
   return (
     <header className="league-cover">
       <div className="league-banner">
+        {headerUrl && <img className="league-background" key={headerUrl} src={headerUrl} alt="" onError={(event) => { event.currentTarget.hidden = true }} />}
         <svg className="league-pitch" viewBox="0 0 540 360" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M4 4H536V356H4Z M270 4V356 M536 75H450V285H536 M536 135H505V225H536 M450 142a49 49 0 0 0 0 76" />
           <circle cx="270" cy="180" r="49" />

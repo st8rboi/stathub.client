@@ -75,6 +75,7 @@ export type PublicTournament = {
 }
 
 export type PublicLeaguePage = {
+  headerUrl: string | null
   league: PublicLeague
   tournaments: PublicTournament[]
 }

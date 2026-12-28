@@ -1,4 +1,24 @@
-import { request } from '@/shared/api/client'
+import { request, uploadFile } from '@/shared/api/client'
+
+export type BackgroundKind = 'schedule' | 'header'
+
+export interface MediaBackgroundsDto {
+  scheduleUrl: string | null
+  headerUrl: string | null
+}
+
+const backgroundPath = (tournamentId: string) => '/tournaments/' + tournamentId + '/media/backgrounds'
+
+export function getBackgrounds(tournamentId: string) {
+  return request<MediaBackgroundsDto>('GET', backgroundPath(tournamentId))
+}
+
+export async function changeBackground(tournamentId: string, kind: BackgroundKind, file: File | null) {
+  const path = backgroundPath(tournamentId) + '/' + kind
+  if (file) return (await uploadFile<{ url: string }>(path, file)).url
+  await request<void>('DELETE', path)
+  return null
+}
 
 export interface ScheduleTeam {
   name: string
@@ -31,7 +51,7 @@ export function getSchedulePost(tournamentId: string, query: SchedulePostQuery) 
   })
   if (query.roundNumber) params.set('roundNumber', query.roundNumber)
 
-  return request<{ divisions: DivisionSchedule[] }>('GET', `/tournaments/${tournamentId}/media/schedule?${params}`)
+  return request<{ tournamentName: string; divisions: DivisionSchedule[] }>('GET', `/tournaments/${tournamentId}/media/schedule?${params}`)
 }
 
 export interface BroadcastMatch {

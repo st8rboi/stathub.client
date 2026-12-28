@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/features/auth/authContext'
@@ -8,6 +9,8 @@ import { ErrorText } from '@/shared/ui/ErrorText'
 import { Badge, Card, EmptyState, Loading } from '@/shared/ui/layout'
 import preview from '../broadcast-artwork.png'
 import { broadcastTemplate } from '../broadcastTemplates'
+import { getBackgrounds } from '../api'
+import { MediaBackgrounds } from '../MediaBackgrounds'
 import { Broadcasts } from '../Broadcasts'
 import { SchedulePostDialog } from '../SchedulePostDialog'
 
@@ -63,38 +66,56 @@ function MediaTools() {
   const { user } = useAuth()
   const [dialog, setDialog] = useState<'schedule' | 'broadcast' | null>(null)
 
-  if (tournament.stages.length === 0) {
-    return (
-      <EmptyState icon="layers" title="В турнире пока нет этапов" action={<Link to="..">Перейти к этапам</Link>}>
-        Материалы для публикации можно будет подготовить, когда появится расписание матчей.
-      </EmptyState>
-    )
-  }
-
+  const backgrounds = useQuery({
+    queryKey: ['media-backgrounds', tournament.leagueId, tournament.id],
+    queryFn: () => getBackgrounds(tournament.id),
+  })
+  const hasStages = tournament.stages.length > 0
   const hasBroadcastDivision = tournament.divisions.some(({ name }) => broadcastTemplate(name))
 
   return (
     <>
-      <Card title="Материалы для публикации">
-        <div className="actions">
-          <button type="button" onClick={() => setDialog('schedule')}>
-            Расписание для поста
-          </button>
-          {hasBroadcastDivision && (
-            <button type="button" className="secondary" onClick={() => setDialog('broadcast')}>
-              Превью трансляций
-            </button>
-          )}
-        </div>
-        {dialog && (
-          <SchedulePostDialog
-            tournamentId={tournament.id}
-            broadcastMode={dialog === 'broadcast'}
-            onClose={() => setDialog(null)}
-          />
+      <Card title="Оформление">
+        {backgrounds.isPending ? <Loading /> : backgrounds.isError ? (
+          <>
+            <ErrorText error={backgrounds.error} />
+            <button type="button" className="secondary" onClick={() => void backgrounds.refetch()}>Повторить</button>
+          </>
+        ) : (
+          <>
+            <MediaBackgrounds key={tournament.id} data={backgrounds.data} />
+            <p className="hint">PNG, JPEG или WebP до 8 МБ. Края могут обрезаться. Разместите важные детали ближе к центру.</p>
+          </>
         )}
       </Card>
-      {user?.role === 'Organizer' && <Broadcasts key={tournament.id} />}
+      {!hasStages ? (
+        <EmptyState icon="layers" title="В турнире пока нет этапов" action={<Link to="..">Перейти к этапам</Link>}>
+          Материалы для публикации можно будет подготовить, когда появится расписание матчей.
+        </EmptyState>
+      ) : (
+        <Card title="Материалы для публикации">
+          <div className="actions">
+            <button type="button" disabled={backgrounds.isPending} onClick={() => setDialog('schedule')}>
+              Расписание для поста
+            </button>
+            {hasBroadcastDivision && (
+              <button type="button" className="secondary" onClick={() => setDialog('broadcast')}>
+                Превью трансляций
+              </button>
+            )}
+          </div>
+          {backgrounds.isError && <p className="hint">Пока оформление недоступно, посты используют стандартный фон.</p>}
+          {dialog && (
+            <SchedulePostDialog
+              tournamentId={tournament.id}
+              scheduleUrl={backgrounds.data?.scheduleUrl}
+              broadcastMode={dialog === 'broadcast'}
+              onClose={() => setDialog(null)}
+            />
+          )}
+        </Card>
+      )}
+      {hasStages && user?.role === 'Organizer' && <Broadcasts key={tournament.id} />}
     </>
   )
 }
