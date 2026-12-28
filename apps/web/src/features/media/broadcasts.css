@@ -1,0 +1,144 @@
+.broadcast-toolbar {
+  padding: 16px 20px;
+}
+
+.broadcast-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.broadcast-filters .check {
+  min-height: 38px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.broadcast-toolbar .hint {
+  margin: 12px 0 0;
+}
+
+.broadcast-range-error {
+  padding: 0 20px 16px;
+}
+
+.broadcast-day h3 {
+  margin: 0;
+  padding: 9px 20px;
+  border-block: 1px solid var(--border);
+  background: var(--bg-muted);
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.broadcast-day h3::first-letter {
+  text-transform: uppercase;
+}
+
+.broadcast-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+  padding: 16px 20px;
+}
+
+.broadcast-row + .broadcast-row {
+  border-top: 1px solid var(--border-soft);
+}
+
+.broadcast-match {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  flex: 1 1 340px;
+}
+
+.broadcast-time {
+  display: grid;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 17px;
+}
+
+.broadcast-match small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.broadcast-teams {
+  display: grid;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.broadcast-teams > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.broadcast-controls {
+  flex: 0 1 440px;
+  justify-content: flex-end;
+}
+
+.broadcast-notice,
+.broadcast-row > .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.broadcast-notice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--green-dark);
+}
+
+@media (max-width: 720px) {
+  .broadcast-toolbar,
+  .broadcast-row {
+    padding: 14px;
+  }
+
+  .broadcast-day h3 {
+    padding-inline: 14px;
+  }
+
+  .broadcast-filters > label:not(.check) {
+    min-width: 0;
+    flex: 1 1 42%;
+  }
+
+  .broadcast-filters .check {
+    font-size: 14px;
+  }
+
+  .broadcast-match {
+    gap: 10px;
+  }
+
+  .broadcast-match .badge {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+
+  .broadcast-controls {
+    flex-basis: 100%;
+  }
+
+  .broadcast-controls button {
+    flex: 1 1 auto;
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+}
