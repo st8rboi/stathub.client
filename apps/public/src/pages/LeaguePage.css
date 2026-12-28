@@ -16,7 +16,7 @@
   gap: 24px;
   padding: 32px 40px 32px 32px;
   color: var(--navy-text);
-  background: linear-gradient(110deg, var(--navy) 15%, #411d40 60%, var(--brand-accent));
+  background: linear-gradient(110deg, var(--navy) 15%, var(--navy-raised) 60%, #2c4563);
 }
 
 .league-background {
@@ -26,7 +26,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: brightness(.48);
+  filter: brightness(.4);
 }
 
 .league-background:not([hidden]) + .league-pitch {
@@ -40,8 +40,8 @@
   top: 50%;
   right: 3%;
   transform: translateY(-50%) rotate(-18deg);
-  color: rgb(255 184 224 / 16%);
-  background: repeating-linear-gradient(90deg, transparent 0 54px, rgb(255 184 224 / 4%) 54px 108px);
+  color: rgb(226 236 250 / 18%);
+  background: repeating-linear-gradient(90deg, transparent 0 54px, rgb(226 236 250 / 4%) 54px 108px);
   mask-image: linear-gradient(90deg, transparent, black 44%);
 }
 
@@ -87,7 +87,7 @@
 .league-place {
   flex-wrap: wrap;
   gap: 4px 12px;
-  color: #d3dfe9;
+  color: var(--brand-soft);
   font-size: 14px;
 }
 
@@ -99,7 +99,7 @@
 
 .league-place svg {
   flex: none;
-  color: #ffc0e4;
+  color: var(--navy-text);
 }
 
 .league-totals {
@@ -107,7 +107,7 @@
   text-align: center;
   font-size: 13px;
   font-weight: 500;
-  color: #f7e1ef;
+  color: var(--brand-soft);
 }
 
 .league-totals span {
@@ -146,10 +146,15 @@
   color: var(--brand-accent);
 }
 
-.league-tabs a:hover,
+.league-tabs a:not([aria-current]):hover {
+  color: var(--brand-accent);
+  border-color: var(--border-strong);
+}
+
 .league-tournament .competition-title:hover,
 .league-feature:hover .league-side {
-  color: var(--brand-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .league-selection {
@@ -201,7 +206,7 @@
   gap: 12px;
   padding: 26px 16px;
   text-align: center;
-  background: linear-gradient(110deg, #f8fbff, white 50%, #fdf5fa);
+  background: linear-gradient(110deg, var(--bg-hover), var(--bg) 50%, var(--bg-hover));
 }
 
 .league-feature strong {

@@ -15,12 +15,12 @@
   text-decoration: none;
 }
 
-/* Знак из логотипа (SVG, currentColor). Пропорции viewBox 313×272. */
+/* Знак «1:0» вписывается в шапку с сохранением пропорций. */
 .brand-mark {
   flex: none;
   width: 29px;
   height: 25px;
-  color: var(--brand-accent);
+  color: var(--navy-text);
 }
 
 .brand-text {

@@ -15,10 +15,8 @@
   --navy-raised: #1c2a40;
   --navy-text: #ffffff;
   --navy-muted: #94a3b8;
-  /* Акцент из шаблона расписания. Зелёный оставляем для спортивных обозначений. */
-  --brand-accent: #8c0a58;
-  --brand-on-dark: #dd5bb2;
-  --brand-soft: #faedf4;
+  --brand-accent: var(--navy);
+  --brand-soft: #e2eaf4;
   --green: #17b34b;
   --green-dark: #0c7334;
   --green-soft: #e7f7ec;
@@ -86,7 +84,7 @@ a {
 }
 
 .topbar :focus-visible {
-  outline-color: var(--brand-on-dark);
+  outline-color: var(--navy-text);
 }
 
 .topbar .brand {
@@ -96,12 +94,11 @@ a {
   color: var(--navy-text);
 }
 
-/* Знак из логотипа (SVG, currentColor). Пропорции viewBox 313×272. */
+/* Знак «1:0» вписывается в шапку с сохранением пропорций. */
 .brand-mark {
   flex: none;
   width: 31px;
   height: 27px;
-  color: var(--brand-on-dark);
 }
 
 /* Надпись как в логотипе: прописные с широкой разрядкой. */
@@ -129,8 +126,8 @@ a {
 }
 
 .topnav a.active {
-  background: var(--brand-accent);
-  color: var(--navy-text);
+  background: var(--navy-text);
+  color: var(--navy);
 }
 
 .topbar-note {
@@ -1174,6 +1171,9 @@ select:focus {
 .crumb a {
   color: var(--brand-accent);
   font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--navy-muted);
+  text-underline-offset: 3px;
 }
 
 .league-header {
@@ -2097,9 +2097,12 @@ a.standings-live-score:focus-visible {
 
   .section-link:hover,
   .side-panel-link:hover,
-  .feed-group-name:hover,
-  .crumb a:hover {
+  .feed-group-name:hover {
     text-decoration: underline;
+  }
+
+  .crumb a:hover {
+    text-decoration-color: currentColor;
   }
 }
 
@@ -2164,14 +2167,14 @@ a.standings-live-score:focus-visible {
     padding: 4px;
     border: 1px solid rgba(255, 255, 255, 0.85);
     border-radius: 999px;
-    background: #fcf7fa;
-    box-shadow: inset 0 1px 2px white, inset 0 -1px 3px rgba(87, 25, 60, 0.14),
+    background: var(--bg);
+    box-shadow: inset 0 1px 2px white, inset 0 -1px 3px rgb(15 27 45 / 10%),
       0 4px 18px rgba(15, 27, 45, 0.16);
   }
 
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .tabbar {
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.85), rgba(253, 242, 248, 0.68));
+      background: rgb(255 255 255 / 90%);
       -webkit-backdrop-filter: blur(18px) saturate(155%);
       backdrop-filter: blur(18px) saturate(155%);
     }
@@ -2190,9 +2193,8 @@ a.standings-live-score:focus-visible {
   }
 
   .tabbar a.active {
-    color: var(--brand-accent);
-    background: linear-gradient(145deg, var(--brand-soft), #f2cee1);
-    box-shadow: inset 0 1px 1px white, 0 1px 3px rgba(140, 10, 88, 0.16);
+    color: var(--navy-text);
+    background: var(--brand-accent);
   }
 
   .tabbar svg {
