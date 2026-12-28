@@ -1,8 +1,9 @@
 import { Link, Outlet, useParams } from 'react-router'
 import { useTournaments } from '@/features/tournaments/hooks'
+import { useConfirm } from '@/shared/ui/confirmContext'
 import { ErrorText } from '@/shared/ui/ErrorText'
 import { Badge, Loading, LogoBadge, PageHeader, Tabs } from '@/shared/ui/layout'
-import { useLeague, usePublishLeague } from '../hooks'
+import { useLeague, usePublishLeague, useUnpublishLeague } from '../hooks'
 import { dataSourceLabels, leagueStatusLabels, leagueStatusTones } from '../labels'
 import type { LeagueOutletContext } from '../leagueOutlet'
 
@@ -14,7 +15,10 @@ export default function LeagueLayout() {
   const { leagueId = '' } = useParams()
   const league = useLeague(leagueId)
   const tournaments = useTournaments(leagueId)
+  const confirm = useConfirm()
   const publish = usePublishLeague()
+  const unpublish = useUnpublishLeague()
+  const changingStatus = publish.isPending || unpublish.isPending
 
   if (league.error) return <ErrorText error={league.error} />
   if (!league.data) return <Loading />
@@ -36,14 +40,31 @@ export default function LeagueLayout() {
           </>
         }
         actions={
-          data.status === 'Draft' && (
-            <button type="button" disabled={publish.isPending} onClick={() => publish.mutate(leagueId)}>
+          data.status === 'Draft' ? (
+            <button type="button" disabled={changingStatus} onClick={() => publish.mutate(leagueId)}>
               {publish.isPending ? 'Публикуем…' : 'Опубликовать'}
             </button>
-          )
+          ) : data.status === 'Published' ? (
+            <button
+              type="button"
+              className="secondary"
+              disabled={changingStatus}
+              onClick={() => {
+                void confirm({
+                  title: 'Снять лигу с публикации?',
+                  message: `Лига «${data.name}» вернётся в черновики и исчезнет с витрины. Матчи и статистика сохранятся. Лигу можно будет опубликовать снова.`,
+                  confirmLabel: 'Снять с публикации',
+                }).then((ok) => {
+                  if (ok) unpublish.mutate(leagueId)
+                })
+              }}
+            >
+              {unpublish.isPending ? 'Снимаем с публикации…' : 'Снять с публикации'}
+            </button>
+          ) : null
         }
       />
-      <ErrorText error={publish.error} />
+      <ErrorText error={publish.error ?? unpublish.error} />
 
       {data.status === 'Draft' && (
         <p className="notice">
