@@ -1,16 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 308.5 313 313">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -5.5 111 111">
   <style>
-    .mark { color: #0e1319; }
-    @media (prefers-color-scheme: dark) { .mark { color: #ffffff; } }
+    svg { fill: #0f1b2d; }
+    @media (prefers-color-scheme: dark) { svg { fill: #fff; } }
   </style>
-  <g class="mark" stroke-linejoin="round">
-    <g fill="currentColor" stroke="currentColor" stroke-width="6">
-      <path id="c" d="M120.12 333H74.88L178.19 436.31A16 16 0 0 0 200.81 413.69Z"/>
-      <use href="#c" transform="matrix(-1 0 0 1 453 0)"/>
-    </g>
-    <g fill="none" stroke="currentColor" stroke-width="16">
-      <use href="#c" transform="matrix(1 0 0 -1 0 930)"/>
-      <use href="#c" transform="matrix(-1 0 0 -1 453 930)"/>
-    </g>
-  </g>
+  <path fill-rule="evenodd" d="M10 12H45V88H10Q0 88 0 78V22Q0 12 10 12ZM10 35V47L19 42V72H32V28H22ZM66 12H101Q111 12 111 22V78Q111 88 101 88H66ZM74 41V59Q74 73 88.5 73T103 59V41Q103 27 88.5 27T74 41ZM85 41Q85 37 88.5 37T92 41V59Q92 63 88.5 63T85 59Z"/>
+  <circle cx="55.5" cy="40" r="6"/>
+  <circle cx="55.5" cy="60" r="6"/>
 </svg>
