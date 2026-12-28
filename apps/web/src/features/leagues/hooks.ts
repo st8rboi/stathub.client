@@ -31,6 +31,7 @@ function useLeagueMutation<TData, TVariables>(mutationFn: (variables: TVariables
 
 export const useCreateLeague = () => useLeagueMutation(leaguesApi.create)
 export const usePublishLeague = () => useLeagueMutation(leaguesApi.publish)
+export const useUnpublishLeague = () => useLeagueMutation(leaguesApi.unpublish)
 export const useArchiveLeague = () => useLeagueMutation(leaguesApi.archive)
 export const useUpdateLeague = () =>
   useLeagueMutation((input: { id: string; body: UpdateLeagueBody }) => leaguesApi.update(input.id, input.body))
