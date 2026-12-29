@@ -5,6 +5,7 @@ import { ErrorText } from '@/shared/ui/ErrorText'
 import { Card } from '@/shared/ui/layout'
 import { Modal } from '@/shared/ui/Modal'
 import { StageForm } from '../components/StageForm'
+import { StageTiebreakersCard } from '../components/StageTiebreakersCard'
 import { StageGroupsCard } from '../components/StageGroupsCard'
 import { useDeleteStage, useUpdateStage } from '../hooks'
 import { stageFormatLabels } from '../labels'
@@ -79,12 +80,17 @@ export default function StageSettingsPage() {
         </dl>
         {rulesLocked && (
           <p className="hint">
-            Турнир уже начат — правила этапа менять нельзя, только название и число выходящих дальше и вылетающих.
+            Турнир уже начат. Формат матча и начисление очков заблокированы.
           </p>
         )}
       </Card>
 
-      {stage.formatType === 'Round' && <StageGroupsCard tournament={tournament} stage={stage} />}
+      {stage.formatType === 'Round' && (
+        <>
+          <StageTiebreakersCard key={stage.id} tournament={tournament} stage={stage} />
+          <StageGroupsCard tournament={tournament} stage={stage} />
+        </>
+      )}
 
       <Card title="Опасная зона" tone="danger">
         <div className="danger-row">

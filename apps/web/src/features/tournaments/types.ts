@@ -19,7 +19,10 @@ export interface StageGroup {
   teamIds: string[]
 }
 
+export type Tiebreaker = 'GoalDifference' | 'HeadToHead' | 'GoalsScored'
+
 export interface Stage {
+  tiebreakers?: Tiebreaker[]
   id: string
   divisionId: string
   /** Порядок этапа внутри дивизиона. */
